@@ -1,0 +1,60 @@
+---
+title: "wasm: the cool kid"
+date: "2026-12-22"
+description: "What happens when a browser runs a JPEG compressor written in C, and what does that have to do with plugins and untrusted code?"
+tags: ["WebAssembly", "Web", "Basics"]
+---
+
+ go to [squoosh.app](https://squoosh.app/), pick one of the sample photos, and drag the JPEG quality slider down. the file gets smaller, the picture starts looking a little worse, and you can see both versions next to each other.
+
+ a reasonable guess is that the site sends the photo to a server, compresses it there, and sends it back. that would work, except [Squoosh does the compression in your browser](https://github.com/GoogleChromeLabs/squoosh). the photo doesn't need to make that trip at all.
+
+ the slider and the preview are ordinary web stuff. if you pick MozJPEG in the format dropdown, the JPEG compressor is a piece of software called [MozJPEG](https://github.com/GoogleChromeLabs/squoosh/tree/dev/codecs/mozjpeg), which was originally written in C. your browser isn't reading C, and nobody had to rewrite the whole compressor in JavaScript.
+
+ this is where wasm comes in.
+
+## what is wasm?
+
+ when you build a normal desktop program, you usually turn your source code into instructions for a particular kind of processor. give a processor instructions it doesn't understand and, well, it won't be running your program.
+
+ WebAssembly, or wasm, gives the compiler a different thing to aim at. instead of producing instructions for a particular processor, it produces instructions for an imaginary machine. the browser knows how that machine is supposed to behave, and its engine can turn those instructions into ones your actual processor understands.
+
+ it's a bit like sending someone music sheet instead of a recording. the music sheet says what to play without caring whether the piano is in your room or mine. with wasm, the instructions stay the same and the engine handles the machine they're running on.
+
+ that's how an existing C library can end up inside a website. Squoosh can hand it pixels and a quality setting, get compressed bytes back, and leave JavaScript to deal with the slider. you don't have to pick one language for the whole page.
+
+## is it faster than javascript?
+
+ sometimes. the slightly less satisfying answer is that it depends on what you're doing.
+
+ think about what the compressor is doing while you drag that slider. it's going over a lot of image data and doing math on it, over and over. wasm instructions already say what kind of numbers they're working with. the engine can see an instruction that means “add two 32-bit integers” and compile it accordingly. a JavaScript engine can generate fast machine code too, but it may have to work out what kinds of values it's seeing and check that its assumptions still hold.
+
+ now imagine calling the compressor separately for every pixel. you'd spend time going back and forth between JavaScript and wasm when you could have handed it the whole image once. and if the slow part of your site is waiting two seconds for an API response, putting the code that waits into wasm is a very elaborate way to still wait two seconds.
+
+ Squoosh isn't a benchmark that proves wasm beats JavaScript. it's an example of where wasm makes sense: there's a chunk of work you can hand off in one go, and there's already a good library that knows how to do it.
+
+## what if i don't trust the code?
+
+ ok, forget the browser for a minute. say you're building an editor and you want other people to write plugins for it. someone writes a formatter. it needs the text you asked it to format. does it also need to read your entire home directory? probably not a feature you'd put in the README.
+
+ a wasm runtime gives that plugin a place to run with a boundary around it. the plugin can do math, call its own functions, and read and write the memory it has been given. if it tries to read past the end of that memory, the runtime stops that operation. and core wasm doesn't have an instruction for opening a file or sending a network request. if the plugin needs to do either, the program running it has to give it a way to ask.
+
+ think of it like handing someone a photocopy of one page instead of the key to the filing cabinet. for a formatter, the editor could pass in some text and take the edited text back. there's no reason to hand over the cabinet in the first place.
+
+ this isn't just an imaginary editor. [Zed compiles extension code to WebAssembly](https://zed.dev/docs/extensions/developing-extensions). the extension can ask Zed for things through its extension API. what that API exposes matters just as much as what the sandbox keeps out.
+
+## ok, what about actually hostile code?
+
+ say you're running a service where users can submit little programs to transform data. some users will submit perfectly normal code. someone else will try to read the service's secrets, or just write a loop that never ends.
+
+ runtimes like [Wasmtime](https://docs.wasmtime.dev/security.html) are designed to run untrusted code in a sandbox. the service could give each program only the input it's meant to transform, without giving it a way to read files or use the network. that takes care of a different problem than the infinite loop, though. the service still needs to put a limit on how long the program can run and how much memory it can use.
+
+ also, if your service gives the program a function called “read any file i ask for,” the sandbox isn't going to save you from that decision. wasm gives you a way to draw the boundary. you still have to decide where to draw it, and you're trusting the runtime to enforce it.
+
+## back to the photo
+
+ when you move that slider, the page doesn't need to know how JPEG compression works. the compressor doesn't need to know what a slider is, either. it needs some pixels and a number. the page gives it those, gets a smaller image back, and shows it to you.
+
+ a browser can do that with a compressor. an editor can do it with a plugin. a server can do it with a program written by someone it doesn't know. the cool part is getting to run someone else's code without having to give it everything your own code can touch.
+
+<BlogFooter />
