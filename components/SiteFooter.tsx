@@ -50,6 +50,11 @@ export default function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/inside" className="link-quiet text-sm text-muted hover:text-fg">
+                  Inside
+                </Link>
+              </li>
+              <li>
                 <Link href="/shelf" className="link-quiet text-sm text-muted hover:text-fg">
                   The shelf
                 </Link>

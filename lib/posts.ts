@@ -24,12 +24,14 @@ function countWords(markdown: string): number {
     .filter(Boolean).length;
 }
 
-const detailed = posts.map((post) => {
+export function withReadingTime<T extends PostEntry>(post: T) {
   const words = countWords(post.content);
   // ~210 wpm is a comfortable technical reading pace.
   const readingTime = Math.max(1, Math.round(words / 210));
   return { ...post, words, readingTime };
-});
+}
+
+const detailed = posts.map(withReadingTime);
 
 export function getAllPostsDetailed(): PostWithReadingTime[] {
   return detailed.map(({ content: _content, ...meta }) => meta);

@@ -1,0 +1,202 @@
+---
+title: "the colo is not the closest city"
+description: "DNS for vinm.me returns Cloudflare's addresses, not a server. A request Cloudflare places in India was processed in Marseille, and the homepage was not even a cache hit."
+date: "2026-12-24"
+tags: ["Cloudflare", "DNS", "Web"]
+---
+
+you open vinm.me and a page comes back. DNS turns the name into an IP, your computer connects, a server sends the page. thank you for reading.
+
+ummm no.
+
+that is the story from [the web is just text over TCP](/writing/Web-is-just-text-over-tcp), and it is a good story for the little rust program in that post, the one sitting on `127.0.0.1:8000` waiting for letters. the post even picks an address for vinm.me, "something like `51.79.173.35`". one number, one computer, everyone clap.
+
+ask the nameserver today. it will not say that. i checked, because trusting an old post of mine seemed unwise.
+
+## who you are actually asking
+
+a normal `dig vinm.me` often does not talk to the source of truth. it talks to a recursive resolver, the one your machine or your ISP already has. that resolver may answer from memory. the TTL it prints is a countdown, how long it is still willing to reuse the answer, not the timer Cloudflare set.
+
+the source of truth is the authoritative nameserver. for this domain, those are Cloudflare's.
+
+who a normal lookup talks to, and who actually owns the answer:
+
+![DNS lookup through a recursive resolver to Cloudflare’s authoritative nameserver](/inside/cloudflare/dns-lookup.svg)
+
+```
+$ dig @elisa.ns.cloudflare.com vinm.me NS +norecurse
+
+vinm.me.    86400    IN    NS    elisa.ns.cloudflare.com.
+vinm.me.    86400    IN    NS    kyrie.ns.cloudflare.com.
+```
+
+86400 seconds is a day. resolvers are allowed to remember "ask Cloudflare" for that long. the addresses themselves are on a shorter leash. ask elisa for them:
+
+```
+$ dig @elisa.ns.cloudflare.com vinm.me A +norecurse
+
+vinm.me.    300    IN    A    104.21.46.254
+vinm.me.    300    IN    A    172.67.143.135
+```
+
+300 seconds. five minutes. after that a resolver is supposed to go ask again. five minutes is not "this IP is a building." five minutes is "you may keep handing out these two numbers."
+
+there are v6 answers too, same TTL, same kind of lie if you squint at them wrong:
+
+```
+$ dig @elisa.ns.cloudflare.com vinm.me AAAA +norecurse
+
+vinm.me.    300    IN    AAAA    2606:4700:3033::ac43:8f87
+vinm.me.    300    IN    AAAA    2606:4700:3032::6815:2efe
+```
+
+four addresses. zero of them are a computer with this site's files on it.
+
+## those numbers are Cloudflare's, on paper
+
+Cloudflare publishes the ranges it announces. v4 is [cloudflare.com/ips-v4](https://www.cloudflare.com/ips-v4). v6 is [cloudflare.com/ips-v6](https://www.cloudflare.com/ips-v6).
+
+104.21.46.254 is inside `104.16.0.0/13`, which runs from 104.16.0.0 through 104.23.255.255. 172.67.143.135 is inside `172.64.0.0/13`. both v6 addresses are inside `2606:4700::/32`, and that prefix is on the v6 list.
+
+so the next guess, the one i believed for an embarrassing amount of time, is that the address is shared and the network hands you the closest copy. the shared part is real. "closest" is what the landing page would like you to repeat.
+
+the connection i actually opened used the second v4 address. this server has no working v6 path, so i cannot tell you a v6 colo, and i am not inventing one. Cloudflare's docs say v4 and v6 from the same visitor can land in different data centers anyway. would have been a nice extra joke. the machine declined.
+
+```
+$ curl -s -o /dev/null -w '%{remote_ip}\n' https://vinm.me
+172.67.143.135
+```
+
+two A records does not mean a primary server and a backup server. both numbers are the same kind of address. your machine picks one and connects. the other one is not a spare computer in another country waiting by the phone. not in the way that sentence usually means, anyway.
+
+## anycast, without the poster
+
+a normal address is unicast. one address, one place that answers. if `51.79.173.35` is up, that machine gets the packet. very romantic. very "i explained the web in one blog post."
+
+anycast means the same prefix is announced from many places at once. Cloudflare does this with the addresses above. they also say they do not pick a data center for each visitor. your ISP does, from its own routing and its own peering. those policies do not have a column called "geographically closest, please." an ISP can send you to a far city where it has a direct connection, and skip a nearer city where it doesn't.
+
+unicast is one building. anycast is the same prefix announced from many, and the router only has to pick a next hop:
+
+![Unicast reaches one machine; anycast lets the ISP route to one of several data centers](/inside/cloudflare/unicast-and-anycast.svg)
+
+under that is BGP, and it is dumber than the word makes it sound. each router has a table of prefixes and a next hop for each one. a packet for 172.67.143.135 shows up, the router looks up the prefix, and it forwards to whatever next hop the table currently likes. the next router does the same thing. nobody on that path has to measure the distance from your house to every Cloudflare building. "nearest" is a hope about the outcome. their troubleshooting page says they aim for close, and then says a stable path wins when close and stable disagree.
+
+a phone number that several offices are allowed to pick up. the phone company decides which office rings. the office closest to your house is not an input. ok that is the one analogy. we can all move on.
+
+then the limit on what i measured, which is the part i would also skip if i were trying to win an argument. the data center that processes the request is not always the one where the packet first entered Cloudflare's network. a traceroute would show the entry. `colo` shows who did the work. i did not run a traceroute. i only know the second thing. pretending those are the same city is exactly the bs this post is about.
+
+## what the trace actually printed
+
+Cloudflare will name the processing data center if you ask.
+
+```
+$ curl -s https://vinm.me/cdn-cgi/trace
+```
+
+i ran that from a server, not a laptop. the homepage response next to it is dated Thu, 24 Dec 2026 14:10:17 GMT. the lines worth reading:
+
+```
+ip=103.190.243.7
+colo=MRS
+loc=IN
+tls=TLSv1.3
+h=vinm.me
+```
+
+`h` is the name i asked for. `ip` is the visitor address Cloudflare saw, meaning this server. `tls` is the handshake that finished, TLS 1.3. `loc` is Cloudflare's country guess for the visitor, taken from the visitor's IP, not from whichever building answered. they are explicit about that. the trace is not confused. it thinks the visitor is in India, and it says someone else did the work.
+
+`colo` is that someone, as an airport code. MRS is Marseille, in [Cloudflare's colo list](https://www.cloudflare.com/data/cloudflare-colos.json). the same three letters are stuck on the end of `cf-ray` from the page response that same second:
+
+```
+cf-ray: a6f03048ebbb764d-MRS
+```
+
+the bit before the hyphen is an id for the request. the bit after is the data center that processed it. same fact, two places. you do not even need `/cdn-cgi/trace` if a response header is all you bothered to look at.
+
+the trace has more lines. `sliver`, `sni`, `warp`, `fl`, a few others. i am leaving them alone. i do not have a use for them here, and inventing one would be worse than skipping them.
+
+one second later, same machine, same client address, Cloudflare's own website:
+
+```
+ip=103.190.243.7
+colo=DEL
+loc=IN
+```
+
+DEL is New Delhi, also on that colo list. same country tag. different building.
+
+so "there is no Indian data center, sorry, enjoy France" does not work as an excuse. a data center in India processed the other request, from this same network, a second later. vinm.me still got Marseille. lol.
+
+i do not know which of their reasons applies to this pair. more than one can be true at the same time. consecutive requests are allowed to land in different places, and that is normal for anycast, not a broken zone. the ISP can prefer a longer path because that is where it peers. and the set of data centers allowed to serve one domain is not the set allowed to serve another, so a different Cloudflare site looking closer does not mean this zone is misrouted. that last one is their sentence. i am just glad they wrote it down, because otherwise this demo looks like i misconfigured my own website.
+
+the page is [traffic is not always sent to the geographically closest data center](https://developers.cloudflare.com/support/troubleshooting/general-troubleshooting/geographic-traffic-routing/).
+
+run both traces from wherever you are. you might get two other codes, or the same code twice. colos move. the output above is one moment, from that server, at that timestamp. if you retry tomorrow and get Delhi, the post did not lie. the network changed its mind. that is the whole trick.
+
+## the handshake is with them too
+
+DNS gave the client a Cloudflare address. the TCP connection went there. TLS went there as well. curl reported remote address 172.67.143.135 and a certificate check that passed.
+
+the certificate that connection presented:
+
+```
+issuer:  C = US, O = Google Trust Services, CN = WE6
+subject: CN = vinm.me
+notBefore: Dec 22 14:21:31 2026 GMT
+notAfter:  Feb 20 13:21:28 2027 GMT
+SAN: vinm.me, mist.vinm.me, *.mist.vinm.me
+```
+
+do not mash that into "Google answered the request." Google Trust Services signed the certificate. they did not take the TCP connection. Cloudflare gets its public certificates signed by partner CAs, and Google Trust Services is one of the ones they list. signer and machine are different jobs.
+
+the machine, for this connection, was the anycast address. the certificate covers the name you typed, plus mist, which we are not opening today. your browser can finish TLS without ever seeing an address for "the real server." the name on the cert matches, and the address it connected to is allowed to present that cert.
+
+that is a reverse proxy, said without the product diagram. the visitor's connection ends on Cloudflare's network. an origin, a worker, a cache, whatever is behind that handshake, is not what DNS named. the visitor does not get a look at it.
+
+## the homepage was not a saved copy. a font was.
+
+"CDNs make your site fast by caching it" is the other bedtime story, and this homepage refuses to participate.
+
+same request as the MRS ray above:
+
+```
+HTTP/2 200
+cache-control: private, no-cache, no-store, max-age=0, must-revalidate
+x-powered-by: Next.js
+x-opennext: 1
+server: cloudflare
+cf-ray: a6f03048ebbb764d-MRS
+```
+
+`private` means a shared cache should not keep it. `no-store` means do not keep it. `no-cache` plus `max-age=0` means that even if something kept it, it would have to ask again before using it. this view of the homepage was built for the request. nobody replayed a saved copy of the HTML.
+
+`server: cloudflare` is the boring line. `x-powered-by: Next.js` and `x-opennext: 1` mean the app adapter is in the path. the footer of the site already says the app runs on Cloudflare Workers. how a Worker builds the HTML is the next piece. those two headers are here so you do not invent an origin box just because some HTML showed up.
+
+then a different request, same server, a font the homepage preloads:
+
+```
+$ curl -sI https://vinm.me/_next/static/media/03fc1b4a8d284b5e-s.p.0wiir8udbzjvx.woff2
+```
+
+```
+HTTP/2 200
+content-type: font/woff2
+cf-cache-status: HIT
+cache-control: public, max-age=31536000, immutable
+server: cloudflare
+cf-ray: a6f03cf4ff09f4f6-MRS
+```
+
+`cf-cache-status: HIT` means the cache in the data center that processed this request already had the file. `public` means shared caches may store it. `max-age=31536000` is a year. `immutable` means the contents at that URL are not going to change, so a browser does not have to keep asking.
+
+same network. still Marseille on the ray. completely different cache story. the HTML said do not keep this. the font said keep it for a year, and also you already have it. if someone tells you Cloudflare's whole job is caching, show them the homepage. if someone tells you nothing is cached, show them the font. both people are guessing.
+
+that HIT is local to the data center that processed the request. Cloudflare says each data center keeps its own cache. a hit in Marseille does not mean Delhi has the file. the same URL can be a HIT and then a MISS without the file changing. you changed buildings.
+
+## what you are holding
+
+DNS for vinm.me returns addresses that belong to Cloudflare's network. the connection, TLS included, ends on one of those addresses. the trace names the data center that processed the request. this time a visitor in India got Marseille, and Cloudflare's own site got Delhi a second later. the homepage was not a cache hit. a font was.
+
+nearest would have been a cleaner story. the headers were ruder than that.
+
+<BlogFooter />
