@@ -67,6 +67,7 @@ function readPosts(directory) {
       return {
         slug: name.replace(/\.mdx$/, ""),
         title: data.title || name,
+        seoTitle: data.seoTitle || undefined,
         date: data.date || "",
         description: data.description || "",
         tags: data.tags || [],

@@ -6,6 +6,7 @@ import { compileMDX } from "next-mdx-remote/rsc";
 import rehypeHighlight from "rehype-highlight";
 import { MDXComponents } from "@/components/MDXComponents";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
+import { insideAuthor, InsideBreadcrumbs, InsideJsonLd, insideMetadata, insideUrl } from "../../_seo";
 
 export const dynamicParams = false;
 
@@ -18,24 +19,19 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { series, slug } = await params;
-  const entry = getInsideSeries(series)?.entries.find((entry) => entry.slug === slug);
-  if (!entry) notFound();
+  const { series: seriesSlug, slug } = await params;
+  const series = getInsideSeries(seriesSlug);
+  const entry = series?.entries.find((entry) => entry.slug === slug);
+  if (!series || !entry) notFound();
 
-  return {
-    title: entry.title,
-    description: entry.description,
-    alternates: { canonical: entry.href },
-    openGraph: {
-      title: entry.title,
+  return insideMetadata(
+    {
+      title: entry.seoTitle ?? entry.title,
       description: entry.description,
-      url: entry.href,
-      type: "article",
-      publishedTime: entry.date,
-      authors: ["Vinayak Maheshwari"],
-      tags: entry.tags,
+      href: entry.href,
     },
-  };
+    { date: entry.date, tags: entry.tags, series: series.title },
+  );
 }
 
 export default async function InsideArticlePage({ params }: Props) {
@@ -56,14 +52,22 @@ export default async function InsideArticlePage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <nav aria-label="Inside series" className="pb-10 pt-10 sm:pt-14">
-        <Link href={series.href} className="link-arrow font-mono text-[13px]">
-          <ArrowLeft size={13} strokeWidth={1.75} />
-          Inside {series.title}
-        </Link>
-      </nav>
+      <InsideBreadcrumbs trail={[series, entry]} />
 
-      <article className="mx-auto w-full max-w-[46rem]">
+      <article className="mx-auto mt-10 w-full max-w-[46rem]">
+        <InsideJsonLd
+          data={{
+            "@type": "BlogPosting",
+            mainEntityOfPage: insideUrl(entry.href),
+            headline: entry.title,
+            description: entry.description,
+            image: insideUrl(`${entry.href}/opengraph-image`),
+            datePublished: entry.date,
+            author: { "@type": "Person", name: insideAuthor, url: insideUrl("/") },
+            articleSection: series.title,
+            isPartOf: { "@type": "WebPage", name: `Inside ${series.title}`, url: insideUrl(series.href) },
+          }}
+        />
         <header className="border-t border-line pt-8">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             {entry.part && <span className="voice-label">Part {entry.part}</span>}
@@ -81,6 +85,9 @@ export default async function InsideArticlePage({ params }: Props) {
             {entry.title}
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-muted">{entry.description}</p>
+          <p className="mt-3 text-sm text-muted">
+            By <Link href="/" className="link-quiet">{insideAuthor}</Link>
+          </p>
         </header>
 
         <div className="article mt-12">{content}</div>

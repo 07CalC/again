@@ -1,16 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { insideSeries } from "@/lib/inside";
+import { insideDescription, insideSeries, insideTitle } from "@/lib/inside";
+import { insideMetadata } from "./_seo";
 
-const description = "Taking apart technologies and companies to see how they actually work.";
-
-export const metadata: Metadata = {
-  title: "Inside",
-  description,
-  alternates: { canonical: "/inside" },
-  openGraph: { title: "Inside", description, url: "/inside" },
-};
+export const metadata = insideMetadata({
+  title: insideTitle,
+  description: insideDescription,
+  href: "/inside",
+});
 
 export default function InsidePage() {
   return (
@@ -20,7 +17,7 @@ export default function InsidePage() {
         <h1 className="voice-display mt-4 text-5xl text-fg sm:text-6xl">
           Inside<span className="text-accent">.</span>
         </h1>
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{description}</p>
+        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{insideDescription}</p>
       </header>
 
       <div className="max-w-3xl">
