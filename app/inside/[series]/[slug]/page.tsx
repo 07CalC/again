@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { compileMDX } from "next-mdx-remote/rsc";
 import rehypeHighlight from "rehype-highlight";
+import remarkGfm from "remark-gfm";
 import { MDXComponents } from "@/components/MDXComponents";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
 import { insideAuthor, InsideBreadcrumbs, InsideJsonLd, insideMetadata, insideUrl } from "../../_seo";
@@ -46,7 +47,7 @@ export default async function InsideArticlePage({ params }: Props) {
   );
   const { content } = await compileMDX({
     source,
-    options: { mdxOptions: { rehypePlugins: [rehypeHighlight] } },
+    options: { mdxOptions: { remarkPlugins: [remarkGfm], rehypePlugins: [rehypeHighlight] } },
     components: MDXComponents,
   });
 

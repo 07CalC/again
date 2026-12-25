@@ -6,6 +6,7 @@ import { getAllPostsDetailed, getPostBySlug } from "@/lib/posts";
 import { compileMDX } from "next-mdx-remote/rsc";
 import { MDXComponents } from "@/components/MDXComponents";
 import rehypeHighlight from "rehype-highlight";
+import remarkGfm from "remark-gfm";
 
 export const dynamicParams = false;
 
@@ -48,6 +49,7 @@ export default async function WritingPostPage({
     source: post.content,
     options: {
       mdxOptions: {
+        remarkPlugins: [remarkGfm],
         rehypePlugins: [rehypeHighlight],
       },
     },
