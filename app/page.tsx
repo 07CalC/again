@@ -6,11 +6,13 @@ import ProjectRow from "@/components/ProjectRow";
 import RecentWriting from "@/components/RecentWriting";
 import Listening, { ListeningSkeleton } from "@/components/Listening";
 import Monkeytype from "@/components/Monkeytype";
-import Heatmap from "@/components/Heatmap";
+import Heatmap, { HeatmapSkeleton } from "@/components/Heatmap";
 import ShelfTeaser, { ShelfTeaserSkeleton } from "@/components/ShelfTeaser";
 import { featuredProjects } from "@/lib/projects";
 import { getAllPostsDetailed } from "@/lib/posts";
 import { nowData } from "@/lib/now";
+
+export const dynamic = "force-dynamic";
 
 export default function Home() {
   const selected = featuredProjects().slice(0, 4);
@@ -118,7 +120,7 @@ export default function Home() {
       </section>
 
       <div className="pb-14 sm:pb-16">
-        <Suspense fallback={null}>
+        <Suspense fallback={<HeatmapSkeleton className="mt-0" />}>
           <Heatmap className="mt-0" />
         </Suspense>
       </div>

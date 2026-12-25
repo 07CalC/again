@@ -1,11 +1,24 @@
 import insideData from "./generated/inside.json";
 import { withReadingTime, type PostMeta } from "./posts";
 
-type InsideEntry = PostMeta & { content: string; series: string; seoTitle?: string };
+type InsideEntry = PostMeta & {
+  content: string;
+  series: string;
+  seoTitle?: string;
+  prev?: string;
+  next?: string;
+};
+
+type InsideNavLink = {
+  slug: string;
+  href: string;
+  title: string;
+  part?: string;
+};
 
 export const insideTitle = "Inside: How Technologies and Companies Work";
 export const insideDescription =
-  "Deep dives into how technologies and companies work, starting with Cloudflare’s DNS, anycast routing, and edge caching on vinm.me.";
+  "Deep dives into how technologies and companies work, from the protocols underneath to the systems that keep them running.";
 
 const seriesDetails: Record<string, { title: string; seoTitle: string; description: string }> = {
   cloudflare: {
@@ -16,12 +29,36 @@ const seriesDetails: Record<string, { title: string; seoTitle: string; descripti
   },
 };
 
-const entries = (insideData as InsideEntry[]).map((entry) => {
+function toNavLink(entry: { slug: string; series: string; title: string; part?: string }): InsideNavLink {
+  return {
+    slug: entry.slug,
+    href: `/inside/${entry.series}/${entry.slug}`,
+    title: entry.title,
+    part: entry.part,
+  };
+}
+
+const baseEntries = (insideData as InsideEntry[]).map((entry) => {
   const seriesHref = `/inside/${entry.series}`;
   return {
     ...withReadingTime(entry),
     href: `${seriesHref}/${entry.slug}`,
     part: entry.slug.match(/^(\d+)-/)?.[1],
+  };
+});
+
+const entries = baseEntries.map((entry) => {
+  const siblings = baseEntries.filter((candidate) => candidate.series === entry.series);
+  const findLink = (slug?: string) => {
+    if (!slug) return undefined;
+    const target = siblings.find((candidate) => candidate.slug === slug);
+    return target ? toNavLink(target) : undefined;
+  };
+
+  return {
+    ...entry,
+    prev: findLink(entry.prev),
+    next: findLink(entry.next),
   };
 });
 

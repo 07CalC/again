@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import SectionHeader from "@/components/SectionHeader";
 import Listening, { ListeningSkeleton } from "@/components/Listening";
 import Monkeytype from "@/components/Monkeytype";
-import Heatmap from "@/components/Heatmap";
+import Heatmap, { HeatmapSkeleton } from "@/components/Heatmap";
 import { nowData } from "@/lib/now";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Now",
@@ -77,7 +78,7 @@ export default function NowPage() {
 
       <div className="mt-6">
         <SectionHeader index="99" title="Commit history" note="the greyscale graph of attention" />
-        <Suspense fallback={null}>
+        <Suspense fallback={<HeatmapSkeleton />}>
           <Heatmap />
         </Suspense>
       </div>

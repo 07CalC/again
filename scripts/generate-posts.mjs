@@ -72,6 +72,8 @@ function readPosts(directory) {
         description: data.description || "",
         tags: data.tags || [],
         image: data.image || undefined,
+        ...(data.prev ? { prev: data.prev } : {}),
+        ...(data.next ? { next: data.next } : {}),
         content,
       };
     });

@@ -23,17 +23,62 @@ function getMonthLabels(weeks: Contribution[][]) {
   });
 }
 
+export function HeatmapSkeleton({
+  className = "mt-16",
+}: {
+  className?: string;
+}) {
+  return (
+    <section
+      aria-hidden
+      className={`${className} animate-pulse`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="h-3 w-32 rounded-[2px] bg-line" />
+        <div className="h-3 w-24 rounded-[2px] bg-line" />
+      </div>
+      <div className="no-scrollbar mt-5 overflow-x-auto">
+        <div className="min-w-fit">
+          <div className="ml-[34px] mb-1.5 flex gap-[3px]">
+            {Array.from({ length: 53 }).map((_, i) => (
+              <div key={i} className="h-3 w-3" />
+            ))}
+          </div>
+          <div className="flex gap-[3px]">
+            {Array.from({ length: 53 }).map((_, week) => (
+              <div key={week} className="flex flex-col gap-[3px]">
+                {Array.from({ length: 7 }).map((_, day) => (
+                  <div
+                    key={day}
+                    className="h-3 w-3 rounded-[2px] bg-line"
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default async function Heatmap({
   className = "mt-16",
 }: {
   className?: string;
 }) {
-  let weeks: Contribution[][] = [];
+  const weeks: Contribution[][] = [];
 
   try {
     const res = await fetch(
       "https://github-contributions-api.jogruber.de/v4/07calc?y=last",
-      { next: { revalidate: 3600 } }
+      {
+        cache: "no-store",
+        // Cache the upstream request at Cloudflare's edge for one hour per colo.
+        cf: { cacheEverything: true, cacheTtl: 3600 },
+      } as RequestInit & {
+        cf: { cacheEverything: boolean; cacheTtl: number };
+      }
     );
     const data: { contributions: Contribution[] } = await res.json();
     const contributions = data.contributions;

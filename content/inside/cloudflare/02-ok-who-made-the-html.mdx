@@ -1,0 +1,125 @@
+---
+title: "ok, who made the html?"
+description: "Follow a request from Cloudflare's edge into a Worker, then see what OpenNext does to make a Next.js app fit there."
+date: "2026-12-25"
+tags: ["Cloudflare", "Workers", "Next.js"]
+prev: "01-colo-is-not-the-closest-city"
+---
+
+# ok, who made the html?
+
+in [part one](/inside/cloudflare/01-colo-is-not-the-closest-city), i asked my website for a page and got Marseille. this answered a question i had not intended to ask, which city did the work, and left me with the one i actually cared about.
+
+what work?
+
+if you picture a CDN as a cupboard full of files, this is where the story stops being useful. the homepage said `no-store`. the font was a cache hit. and somehow both came back from the same hostname. let's start with the smallest thing that can send back a page without having a page to send.
+
+## 1. a request goes into a function
+
+here's a tiny Worker. it has two pages if you're generous about what counts as a page, and one if you aren't.
+
+```js
+export default {
+  async fetch(request) {
+    if (new URL(request.url).pathname !== "/workers") {
+      return new Response("not found", { status: 404 });
+    }
+
+    return new Response("<!doctype html><h1>hello from a Worker</h1>", {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    });
+  },
+};
+```
+
+in the [Workers runtime](https://developers.cloudflare.com/workers/runtime-apis/handlers/fetch/), Cloudflare hands this function a `Request`. the function hands back a `Response`. the response contains the status, headers and body that Cloudflare can send to the client.
+
+### where the hell is `listen(3000)`?
+
+if you've written Express, you're used to two separate things that tend to end up in the same file:
+
+```js
+app.get("/workers", (req, res) => res.send("hello"));
+app.listen(3000);
+```
+
+the first line says what to do with a particular request. the second tells Node to start an HTTP server listening on port 3000. without that second step (or something else doing it for you), you've written instructions for handling a request, but nothing is listening for one.
+
+on Cloudflare, something is already listening. when you visit my site over HTTPS, you connect to Cloudflare on port 443. Cloudflare handles the connection and uses the hostname and route configuration to decide where to send the request. if it's going to a Worker, the runtime calls the exported `fetch` handler with a `Request`. your JavaScript starts at that last step. it doesn't have to accept the connection, do TLS, or read bytes off a socket to work out whether they say `GET /workers`.
+
+```text
+Express:  client -> Node's HTTP listener (:3000) -> your route handler
+Workers:  client -> Cloudflare's HTTPS listener (:443) -> your fetch handler
+```
+
+that's the equivalent of `listen(3000)`: not a secret line in the Worker, but a job Cloudflare is doing outside your code. you still have to tell Cloudflare which traffic should reach the Worker. you just do that when you configure the deployment, not by picking a port in JavaScript.
+
+also, this `fetch` is not making an HTTP request. it's the name Cloudflare calls when an HTTP request *comes in*. you can call `fetch()` *inside* that handler to make a request out. naming both things `fetch` was apparently fine with everybody.
+
+save that as `worker.mjs`, then run this with Node from the same directory:
+
+```sh
+node --input-type=module <<'JS'
+import worker from './worker.mjs';
+for (const path of ['/workers', '/missing']) {
+  const response = await worker.fetch(new Request('https://example.com' + path));
+  console.log(path, response.status, response.headers.get('cache-control'));
+  console.log(await response.text());
+}
+JS
+```
+
+```text
+/workers 200 no-store
+<!doctype html><h1>hello from a Worker</h1>
+/missing 404 null
+not found
+```
+
+this is a test of the function, not a deployment. Node called it directly. there was no DNS lookup for `example.com` and no trip to Marseille. that's the point: by the time the runtime calls the handler, an HTTP request is an object the code can read. it doesn't need to know how the packet got there.
+
+## 2. where that function runs
+
+a Worker is your code. [workerd](https://github.com/cloudflare/workerd) is the JavaScript runtime Cloudflare built to run it. the closest comparison is Chrome: both use V8 to execute JavaScript. a `for` loop doesn't suddenly mean something different because you're running it in a data center. what changes is what the runtime gives your code to work with.
+
+in a browser tab, the browser gives your JavaScript a `document`, a DOM, and events like "somebody clicked this button." V8 doesn't know what a button is. the browser provides that part. in a Worker there's no page to inspect and no `document` to call `querySelector` on. instead of a click kicking off your code, an incoming HTTP request can kick it off.
+
+some of the tools look familiar anyway. `Request`, `Response`, and the outgoing `fetch()` are web APIs. Cloudflare also builds server-side features into the runtime and platform. for example, configure an R2 binding called `FILES` and Cloudflare hands your handler an `env.FILES` object it can use to read from that bucket. you don't get every bucket on your account just because you wrote some JavaScript. the deployment decides which one, if any, to expose.
+
+so it's JavaScript like in the browser, but not a browser with its window hidden. same engine in Chrome's case. different APIs, different events, different job.
+
+V8 can run code in separate *isolates*. an isolate has its own JavaScript heap: the objects one script creates aren't just sitting in another script's global scope. the runtime can host multiple isolates without booting a separate operating system for each script. none of that means you get a fresh isolate per request. Cloudflare can reuse one, and it can run your next request somewhere else. you can keep a helper object in a global. keeping the only copy of somebody's shopping cart there is a career decision.
+
+## 3. nobody wrote that Next.js app as one handler
+
+the tiny Worker is easy because i wrote the entire response in one string. my site is a Next.js app. it has route matching, React components and assets from the build. where does that lot go?
+
+[OpenNext's Cloudflare adapter](https://opennext.js.org/cloudflare) takes the output of a Next.js build and repackages it for Workers. this is a build step. OpenNext doesn't sit there recompiling my site every time somebody clicks a link. the adapter produces a Worker entry point and a directory of static assets. [Wrangler](https://developers.cloudflare.com/workers/wrangler/) is the tool that can run the result locally or deploy it to Cloudflare.
+
+| When | What happens |
+| --- | --- |
+| **Before anyone visits** | Next.js builds the site. OpenNext repackages that build into a Worker bundle and static assets that can be deployed to Cloudflare. |
+| **When you ask for a page** | If Cloudflare hands the request to the Worker, the bundled Next.js code figures out which page you asked for. It can return HTML that's already been generated or render it on the spot, depending on the route. |
+| **When you ask for a file, like a font** | Depending on the deployment settings, [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) can return the file without calling the Worker at all. |
+
+so there are two different questions here: **did the Worker run?** and **did React render anything for this request?** the Worker can run and send back HTML that Next.js already made. a font request can skip the Worker entirely. nobody needs to render a React component to hand you a font. thank god.
+
+## 4. what my homepage actually tells us
+
+these were the interesting lines from the response in part one:
+
+```text
+cache-control: private, no-cache, no-store, max-age=0, must-revalidate
+x-powered-by: Next.js
+x-opennext: 1
+server: cloudflare
+```
+
+`no-store` is a direction to caches, not a receipt from the React renderer. part one made that jump too fast. it tells you not to store this response; it doesn't tell you when every byte of HTML was produced. the font's `cf-cache-status: HIT`, on the other hand, is evidence of a hit for that asset request. and none of those headers is an execution trace of my Worker. to tell whether a particular route rendered on demand, i'd look at its build output and instrument the handler, not ask the headers to confess.
+
+but we can answer the question we started with. how can the edge send HTML without forwarding the browser to a box running `next start`? the browser is already talking to Cloudflare. a Worker can return an HTTP response right there, and OpenNext makes the build output fit that job. in the demo the body was one stupid string. in the app there's an entire framework behind it. the browser gets a response either way.
+
+<BlogFooter />

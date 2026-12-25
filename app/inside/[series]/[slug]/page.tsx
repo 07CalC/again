@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { compileMDX } from "next-mdx-remote/rsc";
 import rehypeHighlight from "rehype-highlight";
 import { MDXComponents } from "@/components/MDXComponents";
@@ -92,12 +92,50 @@ export default async function InsideArticlePage({ params }: Props) {
 
         <div className="article mt-12">{content}</div>
 
-        <footer className="mt-20 border-t border-line pt-8">
-          <Link href={series.href} className="link-arrow font-mono text-[13px]">
-            <ArrowLeft size={13} strokeWidth={1.75} />
-            all {series.title} parts
-          </Link>
-        </footer>
+        {(entry.prev || entry.next) && (
+          <footer className="mt-20 border-t border-line pt-8">
+            <nav
+              aria-label={`${series.title} part navigation`}
+              className="grid gap-6 sm:grid-cols-2"
+            >
+              {entry.prev ? (
+                <Link href={entry.prev.href} className="group min-w-0">
+                  <span className="voice-label flex items-center gap-2">
+                    <ArrowLeft
+                      size={13}
+                      strokeWidth={1.75}
+                      className="shrink-0 transition-transform group-hover:-translate-x-0.5"
+                    />
+                    previous part
+                  </span>
+                  <span className="voice-display mt-2 block text-2xl leading-tight text-fg transition-colors group-hover:text-accent">
+                    {entry.prev.part && <span className="voice-label mr-2">{entry.prev.part}</span>}
+                    {entry.prev.title}
+                  </span>
+                </Link>
+              ) : (
+                <span />
+              )}
+
+              {entry.next && (
+                <Link href={entry.next.href} className="group min-w-0 sm:text-right">
+                  <span className="voice-label flex items-center gap-2 sm:justify-end">
+                    next part
+                    <ArrowRight
+                      size={13}
+                      strokeWidth={1.75}
+                      className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                    />
+                  </span>
+                  <span className="voice-display mt-2 block text-2xl leading-tight text-fg transition-colors group-hover:text-accent">
+                    {entry.next.part && <span className="voice-label mr-2">{entry.next.part}</span>}
+                    {entry.next.title}
+                  </span>
+                </Link>
+              )}
+            </nav>
+          </footer>
+        )}
       </article>
     </main>
   );
