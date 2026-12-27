@@ -1,0 +1,127 @@
+---
+---
+title: "does Cloudflare start a server every time you hit refresh?"
+date: "2026-12-27"
+description: "a counter inside a Worker goes 1, 2, 1, 3. follow the missing 2 into a V8 isolate and see what survives between requests."
+tags: ["cloudflare", "workers", "v8", "internals"]
+prev: 02-ok-who-made-the-html
+---
+
+# does Cloudflare start a server every time you hit refresh?
+
+[in part two](https://vinm.me/inside/cloudflare/02-ok-who-made-the-html) we got as far as Cloudflare calling a function. i deliberately left one line out of that function. possibly the worst line of code you could put on a website and then show to the person paying for analytics:
+
+```js
+let pageviews = 0;
+```
+
+put that above the handler, add one every time somebody visits, print the number. you refresh and it says 2. refreshing again gets you 3. hang on. if the function finished the first time, who kept the 2? and if Cloudflare is keeping it for you, what exactly is wrong with the world's cheapest analytics service?
+
+both questions have to do with what Cloudflare means by a *Worker*. there's the code you deployed, there's a copy of that code sitting in memory ready to run, and there's the particular call to `fetch` that handles your refresh. those three things don't have the same lifetime. we can make two of them visible with about ten lines of JavaScript.
+
+## 1. give the counter a name
+
+save this as `worker.mjs`:
+
+```js
+let label;
+let calls = 0;
+
+export default {
+  fetch() {
+    label ??= crypto.randomUUID();
+    calls += 1;
+    return new Response(`${label} ${calls}\n`, {
+      headers: { 'cache-control': 'no-store' },
+    });
+  },
+};
+```
+
+`label ??=` looks more expensive than it is. if this copy doesn't have a label yet, give it a random one. on every call after that, leave it alone. `calls`, on the other hand, changes every time. neither variable belongs to a visitor. they belong to the loaded module, because we declared them outside `fetch`. move `let calls = 0` *inside* the function and you've built a considerably more reliable machine for printing the number 1.
+
+the label is ours, by the way. Cloudflare didn't hand us an isolate ID. we're putting a sticker on a particular copy of our code so we can recognize its handwriting later.
+
+here's a small check you can run with a recent Node. i'm choosing which copy answers on purpose. this bit tests the JavaScript; it tells us precisely nothing about how Cloudflare routed traffic today.
+
+```sh
+node --input-type=module <<'JS'
+const a = (await import('./worker.mjs?copy=a')).default;
+const b = (await import('./worker.mjs?copy=b')).default;
+for (const worker of [a, a, b, a]) {
+  const response = worker.fetch(new Request('https://example.com/'));
+  console.log((await response.text()).trim());
+}
+JS
+```
+
+```text
+779e6cca-6a92-4049-b564-9a71f0a619fe 1
+779e6cca-6a92-4049-b564-9a71f0a619fe 2
+11a92d46-95e1-4061-8612-51e9c7fb9eeb 1
+779e6cca-6a92-4049-b564-9a71f0a619fe 3
+```
+
+same file on disk. the two import URLs tell Node to evaluate it as two distinct modules, so we get two independent counters even in one process. look at the *last* line. if we'd stopped one line earlier, you could have told a convincing story about the counter reaching 2 and then getting wiped. except the 2 was still there. we just asked the other copy.
+
+## 2. what Cloudflare actually starts
+
+picture the machine before your request arrives. it's already on. something is already listening for HTTPS. somewhere Cloudflare has to execute your JavaScript, and the program it uses for that is called `workerd`. `workerd` is a **runtime**: an ordinary running program that contains the V8 JavaScript engine and supplies the things your code can do, like return a `Response`. V8 understands how to add one to a number. it doesn't, on its own, know where to send an HTTP response.
+
+now suppose Cloudflare needs a fresh place to run your code. one option would be to start a separate operating-system **process** for it. that's roughly what you get when you open a terminal and run `node server.js`: the OS gives the program its own address space, and inside that process Node sets up a JavaScript engine. run the same command in a second terminal and you've paid for another process, whether your program is a whole web app or our deeply impressive counter.
+
+V8 offers a smaller unit called an **isolate**. inside an already-running process, V8 can maintain separate JavaScript execution environments, each with its own **heap**. the heap is the memory V8 uses for things like objects you allocate. create a `Map` in one isolate and JavaScript in another isolate can't reach into that heap and read the map. the isolates can share the runtime process without sharing that JavaScript object. there's no little Linux installation inside each one.
+
+this matters to Cloudflare because one machine may need to run code from a lot of different customers, some of whom get a request roughly as often as i write a blog post. it can host many isolates in a runtime instead of keeping an entire server process around per site. an isolate is part of [Cloudflare's security model](https://developers.cloudflare.com/workers/reference/security-model/), not a claim that a private heap is their only security measure.
+
+when a fresh instance loads our module, the initializer `let calls = 0` runs. when a request reaches it, the runtime calls `fetch`, which increments `calls`. once `fetch` returns, that *call* is done. nothing about returning a `Response` instructs V8 to throw away the whole module. if another request reaches the same instance, it can pick up at 2. this is what people mean by a **warm** instance. a **cold start** means the runtime has initialization work to do before that new instance can handle requests. the machine didn't just boot. also, `calls === 1` isn't a stopwatch: it tells you this copy hadn't answered before, not how long the visitor waited for it to start.
+
+## 3. hit the same URL. who answered this time?
+
+to try this on Cloudflare, create a throwaway Worker in the Workers dashboard, replace its starter code with the module above and deploy it. use the Worker's own public URL for this check, not the editor preview or a production site. in a terminal:
+
+```sh
+url='https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev'
+for i in 1 2 3 4 5; do curl -fsS "$url/"; done
+```
+
+`curl` asks for exactly one thing per command. a browser can also ask for a favicon, and then we get to spend an afternoon investigating the mysterious second visitor who is a 16-pixel picture. the `no-store` header tells caches not to save the response. the changing count is the interesting evidence: replaying the previous response wouldn't increment a JavaScript variable.
+
+if you see one label and a climbing count, you've seen a loaded copy answer more than once. if you get another label, a different copy answered. keep the old label in view. it might come back. unlike the Node check, you don't get to choose A, A, B, A. you might get A every time you try this from your desk.
+
+why would Cloudflare give you B? traffic for the same deployment can run on different machines, including in different data centers. Cloudflare can also **evict** an isolate: discard it and reclaim its memory, for instance when resources on the machine are tight. if nobody needs that copy anymore, keeping your `calls` variable alive isn't much of a reason to keep the memory occupied. the deployed code is still available; the next instance evaluates it again. [Cloudflare documents the behavior](https://developers.cloudflare.com/workers/reference/how-workers-works/), but it doesn't promise which instance your second request will get.
+
+notice the difference between “B answered” and “Cloudflare evicted A.” our probe can tell you the first. it has no way to ask A whether it's dead. even the location code we saw in part one wouldn't settle it: Marseille is a place, not the address of one JavaScript heap.
+
+## 4. the requests don't even have to take turns
+
+there's another easy assumption hiding in our little `for` loop. `curl` finishes, *then* the next `curl` starts. real visitors have not agreed to this arrangement.
+
+say two people visit the same Worker and both requests reach the same isolate. the first handler starts reading a file from R2, Cloudflare's object storage. it uses `await` because the bytes aren't back yet. that pauses *this call*. the JavaScript thread is free to run another handler while the first one waits. that's **concurrency**: two requests can be in progress together without two lines of JavaScript running simultaneously in the same isolate.
+
+suppose we want to print each request's number alongside its file when the read finishes:
+
+```js
+// inside an async fetch handler, with calls at module scope
+calls += 1;
+const file = await env.FILES.get('hello.txt');
+console.log('finished request', calls);
+```
+
+start at zero. request one increments `calls` to 1 and waits for R2. request two increments it to 2. when request one resumes, `console.log` reads the variable *at that moment*. it can print `finished request 2` for the first request. you can get two lines claiming to be request 2 without losing an increment or running a single instruction in parallel.
+
+for a number that belongs in *this call's* log, take a local copy before the wait: `const myNumber = ++calls;` and later log `myNumber`. each invocation gets its own local binding, and `await` doesn't erase it. that fixes the mixed-up logs within this instance. it still doesn't give you a site-wide request ID. the other copy has a request 2 as well.
+
+this is also why an isolate isolates the wrong things for a variable named `currentUser`. it separates JavaScript environments; it doesn't give each visitor to *your* Worker a private copy of its module. keep information about who's asking in that handler's local variables. the next person to hit refresh might get the same warm instance, and they really shouldn't get your name with it.
+
+## 5. what i'd leave above `fetch`
+
+part two ended with me being rude about keeping a shopping cart in a global. here's a less dramatic test. imagine Cloudflare deletes the variable just before the next request. does your app get slower, or does it get the wrong answer?
+
+a date formatter is a good thing to leave there. create an `Intl.DateTimeFormat` once with a fixed locale and time zone and reuse it when printing dates. a fresh instance has to construct the formatter again. nobody gets a different birthday because Cloudflare needed some memory back.
+
+our `pageviews` counter fails that test twice. eviction loses the count, and even if Cloudflare promised never to evict anything, a second live instance would still have its own total. for a count that actually matters, those increments have to meet somewhere. for example, a [Durable Object](https://developers.cloudflare.com/durable-objects/) lets you route updates for a given name to the same logical object and record the total in its durable storage. the name gives different callers somewhere to agree; the storage lets the value outlive the code currently serving it. just moving `let pageviews = 0` into a Durable Object and never saving it would miss the second half.
+
+so no, you didn't start a server by hitting refresh. you gave Cloudflare another request, and if it reached this Worker, some instance called `fetch`. seeing `2` is evidence that a bit of memory survived the first call. the mistake was reading it as “two people have visited my website.” what the code actually counted was “this copy has been asked twice.”
+
+<BlogFooter />
