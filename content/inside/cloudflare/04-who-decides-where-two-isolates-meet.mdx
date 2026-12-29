@@ -1,0 +1,145 @@
+---
+title: "Who decides where two isolates meet?"
+date: "2026-12-29"
+description: "one hash, one instance, one SQLite file: how a Durable Object makes two copies of your code agree."
+tags: ["cloudflare", "durable-objects"]
+prev: 03-does-cloudflare-start-a-server-everytime
+---
+
+# who decides where two isolates meet?
+
+[in part three](https://vinm.me/inside/cloudflare/03-does-cloudflare-start-a-server) we built a pageview counter that lied. `calls` was a module-level variable, so it counted "requests answered by this copy," and different copies answered. the fix i waved at but did not build was a Durable Object. this post builds it. it is also the part where Cloudflare stops being a place where your code might run anywhere, and becomes a place where one specific thing runs in exactly one place.
+
+here's the fix that doesn't work, because it's worth being precise about why:
+
+```js
+import { DurableObject } from 'cloudflare:workers';
+
+export class Counter extends DurableObject {
+  async add() {
+    this.calls ??= 0;
+    return ++this.calls;
+  }
+}
+```
+
+put a Worker in front of it that does `env.COUNTER.get(env.COUNTER.idFromName('pageviews'))` and calls `add()`. you'll see 1, 2, 3... until you don't. deploy a new version, and it starts at 1 again. wait long enough on a quiet site, same thing. the object is *routed* correctly — every request reaches the same object. but the number still lives in a JavaScript property, which means it still lives in memory, and memory is still the thing Cloudflare reclaims. this is the part three mistake wearing a Durable Object costume. the class above is missing one line, and we'll get to it.
+
+## 1. the name
+
+a Durable Object starts with a namespace binding. in `wrangler.toml`:
+
+```toml
+[durable_objects]
+bindings = [{ name = "COUNTER", class_name = "Counter" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]
+```
+
+`class_name` points at the class in your script. `name` is what your code sees on `env`. the migration registers the class as one that gets SQLite-backed storage — that's a one-time declaration per class, and it's also where you find out Durable Objects are a paid-plan feature.
+
+inside the Worker, getting a handle looks like this:
+
+```js
+const id = env.COUNTER.idFromName('pageviews');
+const stub = env.COUNTER.get(id);
+const calls = await stub.add(1);
+```
+
+two lines, and each one does a different job. `idFromName('pageviews')` is pure math: it hashes the string `'pageviews'` into a 64-bit id, deterministically. the same name produces the same id today, tomorrow, and from any machine on Earth's network. no lookup happens. no server is asked. it's the same kind of step as `new URL(...)`: a function from strings to values.
+
+`get(id)` returns a **stub**. the stub is a local object that stands in for the real one, which is probably somewhere else. calling `stub.add(1)` sends a message. the runtime routes that message, over Cloudflare's internal network, to the machine that currently hosts the object with that id. if no instance of it is running anywhere, one gets started.
+
+this is the inversion. for three posts the story has been "your request can land on any copy anywhere." the name is the one thing every copy computes identically, so it becomes the address. two isolates on different continents that hash `'pageviews'` get the same id, and the runtime keeps exactly one active instance per id. not "one per machine." one, total, globally.
+
+you can also mint ids from random 64-bit numbers (`newUniqueId()`), which is what you want when each *visitor* or each *document* should get its own object. the name form is for when everyone must reach the same one. our counter is the second kind.
+
+## 2. one object, one thread
+
+the second guarantee is about execution. within one Durable Object instance, requests are handled one at a time. not "roughly in order," not "usually": the runtime delivers the next event only after the current one is done, or at least parked at a storage write.
+
+compare with part three. two requests hitting the same Worker isolate interleave at every `await`, which is how request one printed request two's number. the same two requests hitting the same Durable Object queue up. request two's `add()` doesn't run until request one's is finished with the object. the read-increment-write sequence inside `add()` can't be torn apart, because nothing else can run between its steps.
+
+that's the concurrency story part three promised to finish: an isolate is shared by many requests and interleaves them; a Durable Object belongs to one logical thing and serializes them. it's also why people reach for Durable Objects for anything that needs a *single* point of coordination — rate limiters, game rooms, document sessions, the counter that must not lie.
+
+the cost of that guarantee is throughput. one object = one queue. if every pageview on a busy site passes through one object, that object is your ceiling. it's fine for a blog. for a busy counter you'd shard across names (per-hour buckets) and sum later. design the name around what needs to agree.
+
+## 3. the line that was missing
+
+routing and serialization are half the mechanism. here's the class again, with the missing line:
+
+```js
+import { DurableObject } from 'cloudflare:workers';
+
+export class Counter extends DurableObject {
+  async add() {
+    const calls = ((await this.ctx.storage.get('calls')) ?? 0) + 1;
+    await this.ctx.storage.put('calls', calls);
+    return calls;
+  }
+}
+
+export default {
+  async fetch(_request, env) {
+    const id = env.COUNTER.idFromName('pageviews');
+    const stub = env.COUNTER.get(id);
+    return new Response(`calls ${await stub.add(1)}\n`, {
+      headers: { 'cache-control': 'no-store' },
+    });
+  },
+};
+```
+
+`this.ctx` is the object's context, and `this.ctx.storage` is durable storage — a SQLite database attached to this object. `get` reads a value out of it. `put` writes one back, and `put` is the line that was missing. it's also the reason `add` is `async` at all: storage lives on disk, not in the heap.
+
+read the sequence the runtime now guarantees. request one runs `get` (nothing there, so 0), adds one, `put`s 1, returns 1. request two runs, in full, after request one: `get` returns 1, `put` writes 2. no interleaving, so no lost update. and the value is in SQLite, not in a property, so when the object's memory is reclaimed — which Cloudflare still does, exactly as in part three — the next instance reads the number back from disk. eviction stops being data loss and becomes a performance detail: the next request pays a cold read.
+
+that's the whole contract, and it's worth stating as three claims:
+
+- the name hashes to one id, and one id has one active instance.
+- that instance handles its requests one at a time.
+- what it writes with `storage.put` survives its own death.
+
+`this.calls ??= 0` failed the third claim. `storage.put` is the claim, written in JavaScript.
+
+you can verify the sequence yourself with `wrangler dev`, which runs the Worker and the object on your machine:
+
+```sh
+npx wrangler dev
+# in another terminal, three times:
+curl -fsS http://localhost:8787/
+```
+
+expect `calls 1`, `calls 2`, `calls 3`. two honest caveats about what a local run proves. `wrangler dev` simulates the single-instance routing locally; it can't show you Cloudflare picking machines on the real network. and the counting logic — get, increment, put — you can test in plain Node with a two-method stand-in for `storage`, which is how i checked the sequence above before writing this. the part only Cloudflare can prove is the first claim: that two Workers in different data centers hash the name to the same object. deploy it, hit the URL from two networks, and watch both increments land in the same count. that's the experiment this post can set up but not run for you.
+
+## 4. what the object is, precisely
+
+after three layers of "a thing that runs," it helps to say exactly what exists.
+
+a Durable Object is an instance of your class running in an isolate — the same V8 mechanism as part three — but one that the runtime associates with a stable identity. the identity is the id. the instance currently holding that identity can die at any time; the identity doesn't. a new instance takes over, reads storage, and continues. from the outside, requests addressed to the id always reach "the object," whichever instance currently embodies it.
+
+so the word *durable* is doing two jobs at once, and it helps to separate them. the storage is durable in the plain sense: written to disk before `put` resolves. the *object* is durable in a more interesting sense: it's a single logical thing that survives the death of any machine running it, because its state lives in storage and its address is a hash, not a machine.
+
+compare the three lifetimes you now know:
+
+| thing | lifetime |
+| --- | --- |
+| a `fetch()` call | ends when the handler returns |
+| a Worker isolate's globals | live until Cloudflare evicts that copy; no other copy sees them |
+| a Durable Object's storage | lives until you delete it; every request for the id sees it |
+
+`waitUntil` from the fetch handler docs would add a fourth row (work outliving the response by up to 30 seconds), but it doesn't change the picture: nothing in a Worker's memory survives eviction. the Durable Object row is the only one where the next request observes what the last one wrote, guaranteed.
+
+one more piece completes the mechanism, and it explains the pricing page: objects can **hibernate**. an object holding an open WebSocket can be evicted — its memory dropped, its runtime cost reduced to zero — while the WebSocket stays open. when a message arrives, the runtime starts a fresh instance, which reads storage and carries on. hibernation makes the same trade we just made with the counter, for connections instead of numbers: identity and state live in storage, memory is expendable.
+
+## 5. where this leaves the counter
+
+part three ended with a question: the increments have to meet somewhere. now the somewhere has an address. it's a hash of a string, which every machine computes identically; it names one single-threaded object; and that object keeps its state in a SQLite database that outlives it. `pageviews` finally counts pageviews.
+
+the cost shows up in the same picture. every pageview on the site now funnels through one object on one machine, taking turns. the runtime that couldn't promise which isolate serves your request can promise, precisely, that all of them will meet in one place — and one place is both the feature and the bottleneck.
+
+next time: the counter writes on every request, but what happens to a response that a cache *should* keep — who is allowed to store it, and how `cf-cache-status` earns the trust we refused to give it in part one.
+
+<BlogFooter />
