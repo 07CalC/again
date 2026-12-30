@@ -50,6 +50,37 @@ export type Project = {
 
 export const projects: Project[] = [
   {
+    slug: "fiber",
+    title: "Fiber",
+    tagline: "A workflow engine for WebAssembly components",
+    description:
+      "Run HTTP handlers, cron jobs, queue workers, and event subscribers locally with one command: fiber dev. Fiber keeps the project’s state in a .fiber directory beside your code.",
+    status: "building",
+    year: "2026 —",
+    stack: ["Rust", "Wasmtime", "WASI Preview 2", "SQLite", "Tokio"],
+    github: "https://github.com/07calc/fiber",
+    featured: true,
+    detail: {
+      intro:
+        "Say you want an endpoint that takes a request for a report, hands back a job ID, and lets a worker generate the report in the background. That’s the first thing you get to run when you start a new Fiber project.",
+      sections: [
+        {
+          heading: "One request, two components",
+          body: [
+            "The HTTP handler puts the request body on a queue and returns the job ID. A second WebAssembly component picks up the job, writes a file named after that ID, and acknowledges it. Fiber runs both components in Wasmtime, giving each invocation a fresh store and access to its workflow’s own directory.",
+          ],
+        },
+        {
+          heading: "The awkward moment after the write",
+          body: [
+            "What if the worker writes the file and crashes before it acknowledges the job? Fiber keeps the queue in SQLite and leases each job to a worker for 30 seconds. Once the lease expires, another worker can pick it up. The job ID stays the same, so the retry writes to the same file. That little detail is why the example uses the ID as the filename.",
+          ],
+        },
+      ],
+      relatedPost: { slug: "wasm-the-cool-kid", title: "wasm: the cool kid" },
+    },
+  },
+  {
     slug: "mist",
     title: "Mist",
     tagline: "A self-hostable PaaS that doesn't suck (mostly)",

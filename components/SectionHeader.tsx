@@ -1,36 +1,31 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import PixelIcon, { type PixelName } from "./PixelIcon";
 
 export default function SectionHeader({
-  index,
+  icon,
   title,
   note,
   href,
   linkLabel,
 }: {
-  index: string;
+  icon: PixelName;
   title: string;
   note?: string;
   href?: string;
   linkLabel?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 sm:gap-x-6">
-      <div className="flex min-w-0 items-baseline gap-3 sm:gap-4">
-        <span className="section-index">
-          <b>{index}</b> / {title.toLowerCase()}
-        </span>
-        {note && (
-          <span className="hidden text-sm text-faint sm:block">{note}</span>
-        )}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <PixelIcon name={icon} size={24} />
+        <h2 className="voice-display text-[1.55rem] sm:text-[1.8rem]">{title}</h2>
+        {note && <span className="ml-1 hidden text-sm text-faint sm:block">{note}</span>}
       </div>
       {href && (
-        <Link
-          href={href}
-          className="link-arrow font-mono text-[13px] shrink-0"
-        >
-          {linkLabel ?? "view all"}
-          <ArrowRight size={13} strokeWidth={1.75} />
+        <Link href={href} className="link-arrow font-mono text-xs sm:text-[13px]">
+          {linkLabel}
+          <ArrowRight size={15} />
         </Link>
       )}
     </div>

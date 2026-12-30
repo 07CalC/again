@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -14,41 +17,107 @@ const links = [
 
 export default function SiteNav() {
   const pathname = usePathname();
+  const sidebar = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const close = () => sidebar.current?.close();
+    desktop.addEventListener("change", close);
+    window.addEventListener("popstate", close);
+    return () => {
+      desktop.removeEventListener("change", close);
+      window.removeEventListener("popstate", close);
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-bg/90 supports-[backdrop-filter]:bg-bg/80 backdrop-blur-sm">
-      <nav
-        aria-label="Main"
-        className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-8"
-      >
-        <Link
-          href="/"
-          className="group flex items-baseline gap-2 text-fg"
-          aria-label="CalC — home"
-        >
-          <span className="font-mono text-[15px] tracking-tight">
-            calc
-            <span className="text-accent transition-transform duration-200 inline-block group-hover:translate-x-0.5">
-              _
-            </span>
-          </span>
-        </Link>
+    <header className="z-50 bg-bg sm:sticky sm:top-0">
+      <nav aria-label="Main" className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="site-nav">
+          <Link href="/" className="wordmark" aria-label="CalC — home">
+            <Image src="/cat.svg" alt="" width={36} height={30} unoptimized />
+            calc<span>_</span>
+          </Link>
 
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:gap-x-7">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="link-nav font-mono text-[12px] sm:text-[13px]"
-              aria-current={pathname.startsWith(link.href) ? "page" : undefined}
+          <div className="nav-links ml-auto">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="link-nav"
+                aria-current={pathname.startsWith(link.href) ? "page" : undefined}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+          <div className="ml-auto flex items-center gap-2 md:ml-5">
+            <ThemeToggle />
+            <button
+              type="button"
+              className="menu-button md:hidden"
+              aria-label="Open menu"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-controls="mobile-menu"
+              onClick={() => {
+                sidebar.current?.showModal();
+                setOpen(true);
+              }}
             >
-              {link.label}
-            </Link>
-          ))}
-          <span aria-hidden className="hidden h-4 w-px bg-line sm:block" />
-          <ThemeToggle />
+              <Menu size={23} />
+            </button>
+          </div>
         </div>
       </nav>
+      <dialog
+        ref={sidebar}
+        id="mobile-menu"
+        className="sidebar"
+        aria-label="Site menu"
+        onClose={() => setOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className="min-h-full px-6">
+          <div className="flex h-[70px] items-center justify-between border-b border-line">
+            <span className="voice-label">Menu</span>
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="menu-button"
+              onClick={() => sidebar.current?.close()}
+            >
+              <X size={23} />
+            </button>
+          </div>
+          <nav aria-label="Mobile">
+            {[{ href: "/", label: "home" }, ...links].map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => sidebar.current?.close()}
+                aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
+              >
+                <Image
+                  src={href === "/" ? "/cat.svg" : `${href}.png`}
+                  width={44}
+                  height={33}
+                  loading="eager"
+                  fetchPriority="low"
+                  unoptimized
+                  alt=""
+                  className="h-8 w-11 object-contain [image-rendering:pixelated]"
+                />
+                {label}
+                <ArrowRight size={17} className="ml-auto" />
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </dialog>
     </header>
   );
 }

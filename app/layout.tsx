@@ -1,9 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { IBM_Plex_Sans, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
+
+const geist = localFont({
+  src: "./geist.woff2",
+  weight: "100 900",
+  variable: "--font-geist",
+});
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -22,7 +29,7 @@ const plexMono = IBM_Plex_Mono({
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
-  style: ["normal", "italic"],
+  style: "italic",
   variable: "--font-instrument-serif",
   display: "swap",
 });
@@ -30,6 +37,7 @@ const instrumentSerif = Instrument_Serif({
 const siteUrl = "https://vinm.me";
 
 export const metadata: Metadata = {
+  icons: { icon: "/cat.svg" },
   metadataBase: new URL(siteUrl),
   title: {
     default: "Vinayak Maheshwari — CalC",
@@ -69,8 +77,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#141210" },
+    { media: "(prefers-color-scheme: light)", color: "#faf9f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#191917" },
   ],
 };
 
@@ -82,13 +90,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`h-full ${plexSans.variable} ${plexMono.variable} ${instrumentSerif.variable}`}
+      className={`h-full ${geist.variable} ${plexSans.variable} ${plexMono.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

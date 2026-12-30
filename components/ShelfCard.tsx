@@ -1,11 +1,7 @@
 import Link from "next/link";
 import { CATEGORY_LABELS, type PublicShelfItem } from "@/lib/shelf";
 
-function aspectOf(item: PublicShelfItem): string {
-  if (item.aspect === "landscape") return "3 / 2";
-  if (item.aspect === "square") return "1 / 1";
-  return "2 / 3";
-}
+import ShelfCover from "./ShelfCover";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -33,39 +29,9 @@ export default function ShelfCard({ item }: { item: PublicShelfItem }) {
         item.creator ? ` by ${item.creator}` : ""
       }`}
     >
-      {item.imageUrl ? (
-        <div
-          className={`frame relative w-full ${item.status === "dropped" ? "grayscale opacity-90" : ""}`}
-          style={{ aspectRatio: aspectOf(item) }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={item.imageUrl}
-            alt={item.title}
-            loading="lazy"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        </div>
-      ) : (
-        <div
-          className="frame relative flex w-full flex-col items-center justify-center gap-2 bg-raised px-3 text-center"
-          style={{ aspectRatio: aspectOf(item) }}
-        >
-          <span
-            aria-hidden
-            className="absolute inset-x-6 top-0 border-t-2 border-line-strong"
-          />
-          <span className="voice-display text-lg leading-snug text-fg/90 transition-colors group-hover:text-accent">
-            {item.title}
-          </span>
-          {item.creator && (
-            <span className="font-mono text-[10px] tracking-wide text-faint">
-              {item.creator}
-            </span>
-          )}
-        </div>
-      )}
+      <div className={item.status === "dropped" ? "grayscale opacity-90" : ""}>
+        <ShelfCover title={item.title} creator={item.creator} imageUrl={item.imageUrl} aspect={item.aspect} />
+      </div>
 
       <div className="mt-2.5 flex items-baseline gap-2">
         <StatusDot status={item.status} />

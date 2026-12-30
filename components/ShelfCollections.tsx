@@ -33,7 +33,7 @@ export default function ShelfCollections({
         <section key={category} aria-labelledby={`shelf-${category}`}>
           <div className="flex items-baseline justify-between gap-4">
             <div>
-              <p className="voice-label">{collectionItems.length} items</p>
+              <p className="voice-label">{collectionItems.length} {collectionItems.length === 1 ? "item" : "items"}</p>
               <h2
                 id={`shelf-${category}`}
                 className="voice-display mt-2 text-3xl text-fg"

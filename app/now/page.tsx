@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import SectionHeader from "@/components/SectionHeader";
+import IndexHeader from "@/components/IndexHeader";
+import NowItemText from "@/components/NowItemText";
 import Listening, { ListeningSkeleton } from "@/components/Listening";
 import Monkeytype from "@/components/Monkeytype";
 import Heatmap, { HeatmapSkeleton } from "@/components/Heatmap";
@@ -11,17 +13,13 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Now",
   description:
-    "What I'm currently building, learning, reading, and exploring — a rolling snapshot of where my attention is.",
+    "Building Fiber, a WebAssembly workflow engine in Rust, learning model inference, and digging into database internals.",
 };
 
 export default function NowPage() {
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <header className="pb-12 pt-14 sm:pt-20">
-        <p className="voice-label">/now</p>
-        <h1 className="voice-display mt-4 text-5xl text-fg sm:text-6xl">
-          What has my attention<span className="text-accent">.</span>
-        </h1>
+      <IndexHeader section="now" title="What has my attention">
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
           {nowData.intro}
         </p>
@@ -32,7 +30,7 @@ export default function NowPage() {
             year: "numeric",
           })}
         </p>
-      </header>
+      </IndexHeader>
 
       <div className="grid gap-14 border-t border-line pt-10 lg:grid-cols-[1fr_290px] lg:gap-20">
         {/* main entries */}
@@ -46,13 +44,13 @@ export default function NowPage() {
               <ul className="mt-5 space-y-3">
                 {entry.items.map((item) => (
                   <li
-                    key={item}
+                    key={typeof item === "string" ? item : item.title}
                     className="flex items-baseline gap-4 text-[15.5px] leading-relaxed text-muted"
                   >
                     <span aria-hidden className="shrink-0 text-accent">
                       —
                     </span>
-                    {item}
+                    <NowItemText item={item} />
                   </li>
                 ))}
               </ul>
@@ -62,14 +60,9 @@ export default function NowPage() {
 
         {/* right rail: listening + typing */}
         <aside className="flex flex-col gap-10 border-t border-line pt-10 lg:border-t-0 lg:pt-1">
-          <div>
-            <p className="voice-label">On the record player</p>
-            <div className="mt-4">
-              <Suspense fallback={<ListeningSkeleton />}>
-                <Listening />
-              </Suspense>
-            </div>
-          </div>
+          <Suspense fallback={<ListeningSkeleton />}>
+            <Listening />
+          </Suspense>
           <Suspense fallback={null}>
             <Monkeytype />
           </Suspense>
@@ -77,7 +70,7 @@ export default function NowPage() {
       </div>
 
       <div className="mt-6">
-        <SectionHeader index="99" title="Commit history" note="the greyscale graph of attention" />
+        <SectionHeader icon="graph" title="Commit history" note="the greyscale graph of attention" />
         <Suspense fallback={<HeatmapSkeleton />}>
           <Heatmap />
         </Suspense>

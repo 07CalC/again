@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import ShelfCollections from "@/components/ShelfCollections";
+import IndexHeader from "@/components/IndexHeader";
 import { listPublishedShelfItemsByActivity } from "@/lib/shelf";
 
 export const metadata: Metadata = {
@@ -52,17 +53,13 @@ async function ShelfWall() {
 export default function ShelfPage() {
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <header className="pb-10 pt-14 sm:pt-20">
-        <p className="voice-label">/shelf</p>
-        <h1 className="voice-display mt-4 text-5xl text-fg sm:text-6xl">
-          The Shelf<span className="text-accent">.</span>
-        </h1>
+      <IndexHeader section="shelf" title="The Shelf">
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
           Everything I read, watch, play, and skim — kept like a real
           bookshelf: stacked, occasionally reorganized, rated honestly. Notes
           only when something actually earned them.
         </p>
-      </header>
+      </IndexHeader>
 
       <Suspense fallback={<ShelfSkeleton />}>
         <ShelfWall />

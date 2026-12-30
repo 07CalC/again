@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getMonkeytypeData } from "@/lib/monkeytype";
+import PixelIcon from "./PixelIcon";
 
 /**
  * Typing stats from Monkeytype, streamed via Suspense. Renders nothing when
@@ -14,7 +15,7 @@ export default async function Monkeytype() {
   return (
     <section aria-label="Monkeytype stats">
       <div className="flex items-baseline justify-between">
-        <p className="voice-label">typing · monkeytype</p>
+        <p className="voice-label flex items-center gap-2.5"><PixelIcon name="keyboard" size={17} />typing · monkeytype</p>
         <Link
           href="https://monkeytype.com/profile/notcalc"
           target="_blank"
@@ -25,8 +26,8 @@ export default async function Monkeytype() {
         </Link>
       </div>
 
-      <div className="mt-5 flex items-baseline gap-3">
-        <span className="voice-display text-5xl text-fg">
+      <div className="mt-3 flex items-baseline gap-3">
+        <span className="voice-display text-3xl text-fg">
           {Math.round(best.wpm)}
         </span>
         <span className="voice-label">

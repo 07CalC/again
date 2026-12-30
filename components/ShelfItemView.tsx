@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import ShelfCover from "./ShelfCover";
 import {
   CATEGORY_LABELS,
   STATUS_LABELS,
@@ -45,17 +46,7 @@ export default function ShelfItemView({
 
       <div className="grid gap-8 border-t border-line pt-8 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-10 md:pt-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-20">
         <div>
-          {item.imageUrl ? (
-            <div className="frame relative w-full" style={{ aspectRatio: item.aspect === "landscape" ? "3 / 2" : item.aspect === "square" ? "1 / 1" : "2 / 3" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.imageUrl} alt={item.title} loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-            </div>
-          ) : (
-            <div className="frame flex aspect-[2/3] w-full flex-col items-center justify-center bg-raised px-6 text-center">
-              <span className="voice-display text-3xl leading-snug text-fg/90">{item.title}</span>
-              {item.creator && <span className="mt-3 font-mono text-xs tracking-wide text-faint">{item.creator}</span>}
-            </div>
-          )}
+          <ShelfCover large title={item.title} creator={item.creator} imageUrl={item.imageUrl} aspect={item.aspect} />
         </div>
 
         <div className="min-w-0">

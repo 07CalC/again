@@ -1,38 +1,47 @@
 /**
  * "Now" — what I'm currently working on, learning, and exploring.
  *
- * This is the file to edit when life changes. Entries are plain strings;
+ * This is the file to edit when life changes. Items can include a linked title;
  * `updatedAt` is shown publicly so readers know how stale this is.
  */
 
+export type NowItem = string | { title: string; text: string; href?: string };
+
 export type NowEntry = {
   label: string;
-  items: string[];
+  items: NowItem[];
 };
 
 export const nowData = {
-  updatedAt: "2026-11-13",
+  updatedAt: "2026-12-31",
 
   location: "Prayagraj, India",
 
   intro:
-    "A rolling snapshot of what has my attention right now. This page changes when my focus does — last touched November 2026.",
+    "Ask me what I’m building and I’ll tell you about WebAssembly. Give me five minutes and I’ll be talking about SQLite again.",
 
   entries: [
     {
       label: "Building",
       items: [
-        "Mortar — pushing the email infrastructure product forward",
-        "Mist v2 — reworking the deployment pipeline of my self-hostable PaaS",
-        "flarebase — a PocketBase-style backend that runs entirely on Workers",
+        {
+          title: "Fiber",
+          href: "/projects/fiber",
+          text: "a workflow engine I’m writing in Rust. It runs WebAssembly components in response to HTTP requests, cron schedules, queued jobs, and events.",
+        },
       ],
     },
     {
       label: "Learning",
       items: [
-        "Distributed systems — consensus, replication, and the compromises in between",
-        "Storage engine internals beyond LSM trees: WALs, page layouts, recovery",
-        "Email plumbing at the protocol level (SMTP, MIME, RFC 5322) via meowlman",
+        {
+          title: "Model inference",
+          text: "following a prompt through a language model, from the first forward pass to the next token.",
+        },
+        {
+          title: "Database internals",
+          text: "as always. I’m tracing a write from the log to a page on disk, then asking what survives a crash.",
+        },
       ],
     },
     {
@@ -45,12 +54,11 @@ export const nowData = {
     {
       label: "Exploring",
       items: [
-        "Rust async runtimes and what tokio actually costs",
-        "Writing a tiny email server from scratch with meowlman",
-        "Typing faster — monkeytype is now part of the site",
+        "What happens if a Fiber worker finishes its job and dies just before it tells the queue?",
+        "How much of the work from the previous token can a model reuse, and how much memory does that cost?",
       ],
     },
-  ],
+  ] satisfies NowEntry[],
 
   /** One-line answers to the implied "why?" of each interest. */
   beliefs: [

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listPublishedShelfItems } from "@/lib/shelf";
+import ShelfCover from "./ShelfCover";
 
 /**
  * Small row of the newest shelf covers, streamed via Suspense. Renders
@@ -25,19 +26,7 @@ export default async function ShelfTeaser() {
           className="group block"
           title={`${item.title}${item.creator ? ` — ${item.creator}` : ""}`}
         >
-          <div
-            className="frame relative w-full"
-            style={{ aspectRatio: item.aspect === "landscape" ? "3 / 2" : "2 / 3" }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.imageUrl!}
-              alt={item.title}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </div>
+          <ShelfCover title={item.title} creator={item.creator} imageUrl={item.imageUrl} aspect={item.aspect} />
         </Link>
       ))}
     </div>

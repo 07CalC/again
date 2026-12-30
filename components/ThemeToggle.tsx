@@ -2,23 +2,23 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
 
 export default function ThemeToggle() {
-  const { theme, setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-
-  const isDark = mounted ? resolvedTheme === "dark" : true;
+  const { setTheme, resolvedTheme } = useTheme();
 
   return (
     <button
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-muted transition-colors hover:text-fg"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      className="theme-toggle"
     >
-      {isDark ? <Sun size={15} strokeWidth={1.75} /> : <Moon size={15} strokeWidth={1.75} />}
+      <span className="dark:hidden">
+        <Moon size={18} strokeWidth={1.75} />
+        <span className="sr-only">Switch to dark theme</span>
+      </span>
+      <span className="hidden dark:block">
+        <Sun size={18} strokeWidth={1.75} />
+        <span className="sr-only">Switch to light theme</span>
+      </span>
     </button>
   );
 }

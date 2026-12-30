@@ -10,10 +10,10 @@ const elsewhere = [
 
 export default function SiteFooter() {
   return (
-    <footer className="border-t border-line">
+    <footer className="border-t border-line bg-raised">
       <div className="mx-auto max-w-6xl px-5 sm:px-8 py-12 sm:py-16">
-        <div className="flex flex-col gap-10 md:flex-row md:items-start md:justify-between">
-          <div className="max-w-sm">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-[2fr_1fr_1fr]">
+          <div className="col-span-2 max-w-sm md:col-span-1">
             <p className="voice-display text-2xl text-fg">
               Vinayak Maheshwari
             </p>
@@ -55,6 +55,11 @@ export default function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/projects" className="link-quiet text-sm text-muted hover:text-fg">
+                  Projects
+                </Link>
+              </li>
+              <li>
                 <Link href="/shelf" className="link-quiet text-sm text-muted hover:text-fg">
                   The shelf
                 </Link>
@@ -73,12 +78,12 @@ export default function SiteFooter() {
           </nav>
         </div>
 
-        <hr className="rule my-10" />
+        <hr className="my-10 border-line" />
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="voice-meta">© {new Date().getFullYear()} Vinayak Maheshwari</p>
           <p className="voice-meta">
-            Next.js &amp; Cloudflare Workers · set in Plex &amp; Instrument Serif
+            Next.js &amp; Cloudflare Workers · set in Geist, Plex &amp; Instrument Serif
           </p>
         </div>
       </div>

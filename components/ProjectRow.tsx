@@ -10,20 +10,25 @@ export default function ProjectRow({
   withDescription?: boolean;
 }) {
   const meta = STATUS_META[project.status];
+  const external = project.detail ? undefined : project.github ?? project.demo;
 
   return (
     <Link
-      href={`/projects/${project.slug}`}
-      className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 py-6 sm:gap-x-8 sm:py-7"
+      href={external ?? `/projects/${project.slug}`}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      className={`group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-6 sm:py-7 ${
+        withDescription ? "sm:grid-cols-[8rem_minmax(0,1fr)_auto]" : ""
+      }`}
     >
       {/* meta column */}
-      <div className="flex flex-col gap-1 pt-1">
+      <div className={`col-span-2 mb-2 flex items-baseline gap-4 ${withDescription ? "sm:col-span-1 sm:flex-col sm:gap-1" : ""}`}>
         <span className="voice-meta">{project.year}</span>
         <span
-          className="font-mono text-[11px] tracking-wide"
+          className="inline-flex items-center gap-2 font-mono text-[11px] tracking-wide text-faint"
           title={meta.hint}
-          style={{ color: "var(--faint)" }}
         >
+          <span className={`size-1.5 ${project.status === "building" ? "bg-accent" : "bg-faint"}`} />
           {meta.label}
         </span>
       </div>

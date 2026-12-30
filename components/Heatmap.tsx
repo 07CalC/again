@@ -39,18 +39,18 @@ export function HeatmapSkeleton({
       </div>
       <div className="no-scrollbar mt-5 overflow-x-auto">
         <div className="min-w-fit">
-          <div className="ml-[34px] mb-1.5 flex gap-[3px]">
+          <div className="mb-1.5 flex gap-[3px]">
             {Array.from({ length: 53 }).map((_, i) => (
               <div key={i} className="h-3 w-3" />
             ))}
           </div>
           <div className="flex gap-[3px]">
             {Array.from({ length: 53 }).map((_, week) => (
-              <div key={week} className="flex flex-col gap-[3px]">
+              <div key={week} className="flex min-w-3 flex-1 flex-col gap-[3px]">
                 {Array.from({ length: 7 }).map((_, day) => (
                   <div
                     key={day}
-                    className="h-3 w-3 rounded-[2px] bg-line"
+                    className="aspect-square w-full rounded-[2px] bg-line"
                   />
                 ))}
               </div>
@@ -74,6 +74,7 @@ export default async function Heatmap({
       "https://github-contributions-api.jogruber.de/v4/07calc?y=last",
       {
         cache: "no-store",
+        signal: AbortSignal.timeout(8000),
         // Cache the upstream request at Cloudflare's edge for one hour per colo.
         cf: { cacheEverything: true, cacheTtl: 3600 },
       } as RequestInit & {
@@ -101,11 +102,11 @@ export default async function Heatmap({
       </div>
       <div className="no-scrollbar mt-5 overflow-x-auto">
         <div className="min-w-fit">
-          <div className="ml-[34px] mb-1.5 flex gap-[3px]">
+          <div className="mb-1.5 flex gap-[3px]">
             {monthLabels.map((label, i) => (
               <div
                 key={i}
-                className="w-3 text-center font-mono text-[9px] text-faint"
+                className="min-w-3 flex-1 font-mono text-[10px] text-faint"
               >
                 {label}
               </div>
@@ -113,7 +114,7 @@ export default async function Heatmap({
           </div>
           <div className="flex gap-[3px]">
             {weeks.map((week, i) => (
-              <div key={i} className="flex flex-col gap-[3px]">
+              <div key={i} className="flex min-w-3 flex-1 flex-col gap-[3px]">
                 {Array.from({ length: 7 }).map((_, j) => {
                   const day = week[j];
                   return (
@@ -128,7 +129,7 @@ export default async function Heatmap({
                             })}`
                           : undefined
                       }
-                      className={`h-3 w-3 rounded-[2px] ${
+                      className={`aspect-square w-full rounded-[2px] ${
                         day ? levelColors[day.level] : "bg-transparent"
                       }`}
                     />

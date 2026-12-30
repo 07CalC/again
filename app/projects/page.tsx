@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import ProjectRow from "@/components/ProjectRow";
+import IndexHeader from "@/components/IndexHeader";
 import { projects, smallerThings, STATUS_META } from "@/lib/projects";
 
 export const metadata: Metadata = {
@@ -13,11 +14,7 @@ export const metadata: Metadata = {
 export default function ProjectsPage() {
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <header className="pb-12 pt-14 sm:pb-16 sm:pt-20">
-        <p className="voice-label">/projects</p>
-        <h1 className="voice-display mt-4 text-5xl text-fg sm:text-6xl">
-          Things I&apos;ve built<span className="text-accent">.</span>
-        </h1>
+      <IndexHeader section="projects" title="Things I've built">
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
           A curated shelf of software — the substantial and the small. Every
           entry links to the real repository; the interesting ones get a page
@@ -29,7 +26,7 @@ export default function ProjectsPage() {
             .map((s) => s.label)
             .join(" / ")}
         </p>
-      </header>
+      </IndexHeader>
 
       <div className="divide-y divide-line border-t border-line">
         {projects.map((project) => (
