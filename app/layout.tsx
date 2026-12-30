@@ -5,6 +5,15 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
+import {
+  absoluteUrl,
+  siteAuthor,
+  siteDescription,
+  siteKeywords,
+  siteName,
+  siteTwitter,
+  siteUrl,
+} from "@/lib/seo";
 
 const geist = localFont({
   src: "./geist.woff2",
@@ -34,45 +43,42 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-const siteUrl = "https://vinm.me";
-
 export const metadata: Metadata = {
-  icons: { icon: "/cat.svg" },
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Vinayak Maheshwari — CalC",
+    default: siteName,
     template: "%s — CalC",
   },
-  description:
-    "Software engineer & engineering student. Building storage engines, PaaS platforms, and developer tools. Who am I without my silliness? A CalC.",
-  keywords: [
-    "Vinayak Maheshwari",
-    "CalC",
-    "vinm",
-    "07calc",
-    "software engineer",
-    "systems programming",
-    "rust",
-    "linux",
-    "open source",
-  ],
-  authors: [{ name: "Vinayak Maheshwari", url: siteUrl }],
-  creator: "Vinayak Maheshwari",
+  description: siteDescription,
+  keywords: siteKeywords,
+  authors: [{ name: siteAuthor, url: siteUrl }],
+  creator: siteAuthor,
+  publisher: siteAuthor,
+  applicationName: "vinm.me",
+  icons: { icon: "/cat.svg" },
   alternates: {
-    canonical: "/",
-    types: { "application/rss+xml": `${siteUrl}/feed.xml` },
+    types: { "application/rss+xml": absoluteUrl("/feed.xml") },
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteUrl,
-    siteName: "Vinayak Maheshwari — CalC",
+    siteName,
   },
   twitter: {
     card: "summary_large_image",
-    creator: "@not_calc",
+    creator: siteTwitter,
   },
-  robots: { index: true, follow: true },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
 };
 
 export const viewport: Viewport = {

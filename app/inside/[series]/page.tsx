@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import JsonLd from "@/components/JsonLd";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
+import { absoluteUrl, websiteId } from "@/lib/seo";
 import { InsideBreadcrumbs, insideMetadata } from "../_seo";
 
 export const dynamicParams = false;
@@ -26,10 +28,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function InsideSeriesPage({ params }: Props) {
   const series = getInsideSeries((await params).series);
   if (!series) notFound();
+  const seriesUrl = absoluteUrl(series.href);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <InsideBreadcrumbs trail={[series]} />
+    <>
+      <JsonLd
+        data={{
+          "@type": "CollectionPage",
+          "@id": `${seriesUrl}#collection`,
+          url: seriesUrl,
+          name: series.seoTitle,
+          description: series.description,
+          inLanguage: "en",
+          isPartOf: { "@id": websiteId },
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: series.entries.length,
+            itemListElement: series.entries.map((entry, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: entry.title,
+              url: absoluteUrl(entry.href),
+            })),
+          },
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <InsideBreadcrumbs trail={[series]} />
       <header className="pb-12 pt-10 sm:pb-14">
         <p className="voice-label">{series.href}</p>
         <h1 className="voice-display mt-4 text-5xl text-fg sm:text-6xl">
@@ -60,6 +85,7 @@ export default async function InsideSeriesPage({ params }: Props) {
           ))}
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
-import { insideCardSize, insideShareCard } from "../_share-card";
+import { ogContentType, ogSize, renderShareCard } from "@/lib/og";
 
-export const size = insideCardSize;
-export const contentType = "image/png";
-export const alt = "Inside series cover";
+export const size = ogSize;
+export const contentType = ogContentType;
+export const alt = "Inside series — Vinayak Maheshwari";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -15,5 +15,11 @@ export default async function Image({ params }: { params: Promise<{ series: stri
   const series = getInsideSeries((await params).series);
   if (!series) notFound();
 
-  return insideShareCard(series.seoTitle, "vinm.me / inside");
+  return renderShareCard({
+    title: series.seoTitle,
+    description: series.description,
+    label: "vinm.me / inside",
+    meta: `${series.entries.length} parts · Inside ${series.title}`,
+    artwork: "inside",
+  });
 }

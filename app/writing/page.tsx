@@ -1,23 +1,59 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
 import { getAllPostsDetailed } from "@/lib/posts";
+import { absoluteUrl, pageMetadata, personId, websiteId } from "@/lib/seo";
 import IndexHeader from "@/components/IndexHeader";
 
-export const metadata: Metadata = {
+const writingDescription =
+  "Long-form articles, technical notes, and experiments — databases, storage engines, the web, and whatever else I'm taking apart.";
+
+export const metadata = pageMetadata({
   title: "Writing",
-  description:
-    "Long-form articles, technical notes, and experiments — databases, storage engines, the web, and whatever else I'm taking apart.",
-};
+  description: writingDescription,
+  path: "/writing",
+  keywords: [
+    "writing",
+    "Vinayak Maheshwari",
+    "databases",
+    "storage engines",
+    "systems programming",
+    "web development",
+  ],
+});
 
 export default function WritingPage() {
   const posts = getAllPostsDetailed();
+  const writingUrl = absoluteUrl("/writing");
 
   const years = Array.from(new Set(posts.map((p) => new Date(p.date).getFullYear())))
     .sort((a, b) => b - a);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <IndexHeader section="writing" title="Writing">
+    <>
+      <JsonLd
+        data={{
+          "@type": "Blog",
+          "@id": `${writingUrl}#blog`,
+          url: writingUrl,
+          name: "Writing — Vinayak Maheshwari",
+          description: writingDescription,
+          inLanguage: "en",
+          isPartOf: { "@id": websiteId },
+          author: { "@id": personId },
+          publisher: { "@id": personId },
+          blogPost: posts.map((post) => ({
+            "@type": "BlogPosting",
+            "@id": `${absoluteUrl(`/writing/${post.slug}`)}#article`,
+            headline: post.title,
+            description: post.description,
+            url: absoluteUrl(`/writing/${post.slug}`),
+            datePublished: post.date,
+            author: { "@id": personId },
+          })),
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <IndexHeader section="writing" title="Writing">
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
           Long-form articles, short notes, and experiments — mostly about how
           systems actually work underneath: databases, storage engines, the
@@ -69,7 +105,8 @@ export default function WritingPage() {
             </div>
           </section>
         ))}
-      </div>
-    </main>
+        </div>
+      </main>
+    </>
   );
 }

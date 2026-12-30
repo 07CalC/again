@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import JsonLd from "@/components/JsonLd";
 import { getProjectBySlug, projects, STATUS_META } from "@/lib/projects";
 import { getPostBySlug } from "@/lib/posts";
+import { absoluteUrl, pageMetadata, personId, siteAuthor, websiteId } from "@/lib/seo";
 
 export function generateStaticParams() {
   return projects
@@ -18,11 +20,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const project = getProjectBySlug(slug);
-  if (!project) return {};
-  return {
+  if (!project || !project.detail) return {};
+  return pageMetadata({
     title: project.title,
     description: project.description,
-  };
+    path: `/projects/${project.slug}`,
+    keywords: [project.title, ...project.stack, "Vinayak Maheshwari", "CalC"],
+  });
 }
 
 export default async function ProjectPage({
@@ -39,10 +43,28 @@ export default async function ProjectPage({
   const related = project.detail.relatedPost
     ? getPostBySlug(project.detail.relatedPost.slug)
     : null;
+  const projectUrl = absoluteUrl(`/projects/${project.slug}`);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <nav className="pb-10 pt-10 sm:pt-14">
+    <>
+      <JsonLd
+        data={{
+          "@type": "SoftwareSourceCode",
+          "@id": `${projectUrl}#source`,
+          url: projectUrl,
+          name: project.title,
+          description: project.description,
+          image: absoluteUrl(`/projects/${project.slug}/opengraph-image`),
+          codeRepository: project.github,
+          programmingLanguage: project.stack.join(", "),
+          keywords: project.stack.join(", "),
+          author: { "@type": "Person", "@id": personId, name: siteAuthor, url: absoluteUrl("/") },
+          creator: { "@type": "Person", "@id": personId, name: siteAuthor, url: absoluteUrl("/") },
+          isPartOf: { "@id": websiteId },
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <nav className="pb-10 pt-10 sm:pt-14">
         <Link href="/projects" className="link-arrow font-mono text-[13px]">
           <ArrowLeft size={13} strokeWidth={1.75} />
           all projects
@@ -182,6 +204,7 @@ export default async function ProjectPage({
           </a>
         )}
       </footer>
-    </main>
+      </main>
+    </>
   );
 }

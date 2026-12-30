@@ -3,6 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { getAllPostsDetailed, getPostBySlug } from "@/lib/posts";
+import JsonLd from "@/components/JsonLd";
+import {
+  absoluteUrl,
+  pageMetadata,
+  personId,
+  siteAuthor,
+  siteUrl,
+  websiteId,
+} from "@/lib/seo";
 import { compileMDX } from "next-mdx-remote/rsc";
 import { MDXComponents } from "@/components/MDXComponents";
 import rehypeHighlight from "rehype-highlight";
@@ -22,18 +31,17 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = getPostBySlug(slug);
   if (!post) return {};
-  return {
+  return pageMetadata({
     title: post.meta.title,
     description: post.meta.description,
-    openGraph: {
-      title: post.meta.title,
-      description: post.meta.description,
-      type: "article",
+    path: `/writing/${post.meta.slug}`,
+    article: {
       publishedTime: post.meta.date,
-      authors: ["Vinayak Maheshwari"],
+      section: "Writing",
       tags: post.meta.tags,
     },
-  };
+    keywords: [...post.meta.tags, "Vinayak Maheshwari", "CalC"],
+  });
 }
 
 export default async function WritingPostPage({
@@ -59,10 +67,34 @@ export default async function WritingPostPage({
   const all = getAllPostsDetailed();
   const index = all.findIndex((p) => p.slug === post.meta.slug);
   const next = index > 0 ? all[index - 1] : null;
+  const postUrl = absoluteUrl(`/writing/${post.meta.slug}`);
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <nav className="pb-10 pt-10 sm:pt-14">
+    <>
+      <JsonLd
+        data={{
+          "@type": "BlogPosting",
+          "@id": `${postUrl}#article`,
+          url: postUrl,
+          mainEntityOfPage: postUrl,
+          headline: post.meta.title,
+          name: post.meta.title,
+          description: post.meta.description,
+          image: absoluteUrl(`/writing/${post.meta.slug}/opengraph-image`),
+          datePublished: post.meta.date,
+          dateModified: post.meta.date,
+          author: { "@type": "Person", "@id": personId, name: siteAuthor, url: siteUrl },
+          publisher: { "@type": "Person", "@id": personId, name: siteAuthor, url: siteUrl },
+          articleSection: "Writing",
+          keywords: post.meta.tags.join(", "),
+          wordCount: post.meta.words,
+          timeRequired: `PT${post.meta.readingTime}M`,
+          inLanguage: "en",
+          isPartOf: { "@id": websiteId },
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <nav className="pb-10 pt-10 sm:pt-14">
         <Link href="/writing" className="link-arrow font-mono text-[13px]">
           <ArrowLeft size={13} strokeWidth={1.75} />
           all writing
@@ -120,6 +152,7 @@ export default async function WritingPostPage({
           </div>
         </footer>
       </article>
-    </main>
+      </main>
+    </>
   );
 }

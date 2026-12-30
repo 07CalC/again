@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
-import { insideCardSize, insideShareCard } from "../../_share-card";
+import { ogContentType, ogSize, renderShareCard } from "@/lib/og";
 
-export const size = insideCardSize;
-export const contentType = "image/png";
-export const alt = "Inside article cover";
+export const size = ogSize;
+export const contentType = ogContentType;
+export const alt = "Inside article — Vinayak Maheshwari";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -23,5 +23,18 @@ export default async function Image({
   const entry = series?.entries.find((entry) => entry.slug === slug);
   if (!series || !entry) notFound();
 
-  return insideShareCard(entry.seoTitle ?? entry.title, `vinm.me / inside ${series.title}`);
+  const date = new Date(entry.date).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+  return renderShareCard({
+    title: entry.seoTitle ?? entry.title,
+    description: entry.description,
+    label: `vinm.me / inside ${series.title}`,
+    meta: `${date} · ${entry.readingTime} min read`,
+    artwork: "inside",
+  });
 }

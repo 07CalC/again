@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
+import { absoluteUrl, pageMetadata, siteAuthor } from "@/lib/seo";
 
-const siteUrl = "https://vinm.me";
-const siteName = "Vinayak Maheshwari — CalC";
-
-export const insideAuthor = "Vinayak Maheshwari";
+export const insideAuthor = siteAuthor;
 
 type PageInfo = {
   title: string;
@@ -16,38 +15,29 @@ export function insideMetadata(
   { title, description, href }: PageInfo,
   article?: { date: string; tags: string[]; series: string }
 ): Metadata {
-  const social = { title, description, url: href, siteName, locale: "en_US" };
-
-  return {
+  return pageMetadata({
     title,
     description,
-    alternates: { canonical: href },
-    openGraph: article
+    path: href,
+    article: article
       ? {
-          ...social,
-          type: "article",
           publishedTime: article.date,
-          authors: [siteUrl],
           section: article.series,
           tags: article.tags,
         }
-      : { ...social, type: "website" },
-  };
+      : undefined,
+    keywords: article
+      ? [...article.tags, "Inside", "Vinayak Maheshwari", "CalC"]
+      : ["Inside", "Vinayak Maheshwari", "CalC"],
+  });
 }
 
 export function insideUrl(href: string) {
-  return new URL(href, siteUrl).href;
+  return absoluteUrl(href);
 }
 
 export function InsideJsonLd({ data }: { data: Record<string, unknown> }) {
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{
-        __html: JSON.stringify({ "@context": "https://schema.org", ...data }).replace(/</g, "\\u003c"),
-      }}
-    />
-  );
+  return <JsonLd data={data} />;
 }
 
 export function InsideBreadcrumbs({

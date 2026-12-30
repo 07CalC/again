@@ -4,7 +4,17 @@ import { logout } from "@/app/admin/actions";
 
 export const metadata: Metadata = {
   title: "Admin",
-  robots: { index: false, follow: false },
+  robots: {
+    index: false,
+    follow: false,
+    googleBot: {
+      index: false,
+      follow: false,
+      "max-image-preview": "none",
+      "max-snippet": 0,
+      "max-video-preview": 0,
+    },
+  },
 };
 
 export default function AdminLayout({

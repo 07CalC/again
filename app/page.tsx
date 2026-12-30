@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, Hammer, Mail } from "lucide-react";
+import JsonLd from "@/components/JsonLd";
 import PixelIcon from "@/components/PixelIcon";
 import SectionHeader from "@/components/SectionHeader";
 import NowItemText from "@/components/NowItemText";
@@ -14,9 +16,29 @@ import ShelfTeaser, { ShelfTeaserSkeleton } from "@/components/ShelfTeaser";
 import { featuredProjects } from "@/lib/projects";
 import { getAllPostsDetailed } from "@/lib/posts";
 import { nowData } from "@/lib/now";
+import {
+  absoluteUrl,
+  pageMetadata,
+  personId,
+  siteAuthor,
+  siteDescription,
+  siteKeywords,
+  siteName,
+  siteSocialLinks,
+  websiteId,
+} from "@/lib/seo";
 import styles from "./home.module.css";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = pageMetadata({
+  title: siteName,
+  description: siteDescription,
+  path: "/",
+  absoluteTitle: true,
+  socialTitle: siteName,
+  keywords: siteKeywords,
+});
 
 function Contacts() {
   return (
@@ -105,87 +127,129 @@ function Snapshot() {
 }
 
 export default function Home() {
+  const homeUrl = absoluteUrl("/");
+
   return (
-    <main className="mx-auto max-w-6xl px-5 sm:px-8">
-      <section className={styles.intro}>
-        <div>
-          <p className={styles.location}>
-            <PixelIcon name="pin" size={16} />
-            India <span>·</span> 21 <span>·</span> M <span>·</span> Tired
-          </p>
-          <h1>
-            Vinayak
-            <br />
-            Maheshwari<span>.</span>
-          </h1>
-          <p className={styles.bio}>
-            I build things and take them apart to see how they work — storage engines, self-hosted
-            platforms, developer tools. Comfortable at the systems layer, curious everywhere else.
-          </p>
-          <p className={`voice-display italic ${styles.quote}`}>
-            Who am I without my silliness? A CalC.
-          </p>
-        </div>
-        <div className={styles.desk}>
-          <Image
-            src="/desk.png"
-            alt="A ginger cat asleep on a vintage computer beside a coffee mug, books and a plant"
-            width={194}
-            height={150}
-            unoptimized
-            preload
-          />
-        </div>
-        <Contacts />
-      </section>
+    <>
+      <JsonLd
+        data={{
+          "@graph": [
+            {
+              "@type": "Person",
+              "@id": personId,
+              name: siteAuthor,
+              alternateName: ["CalC", "calc"],
+              url: homeUrl,
+              email: "hello@vinm.me",
+              jobTitle: "Software Engineer",
+              description: siteDescription,
+              sameAs: siteSocialLinks,
+            },
+            {
+              "@type": "WebSite",
+              "@id": websiteId,
+              url: homeUrl,
+              name: siteName,
+              description: siteDescription,
+              inLanguage: "en",
+              author: { "@id": personId },
+              publisher: { "@id": personId },
+            },
+            {
+              "@type": "ProfilePage",
+              "@id": `${homeUrl}#webpage`,
+              url: homeUrl,
+              name: siteName,
+              description: siteDescription,
+              inLanguage: "en",
+              isPartOf: { "@id": websiteId },
+              about: { "@id": personId },
+              mainEntity: { "@id": personId },
+            },
+          ],
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 sm:px-8">
+        <section className={styles.intro}>
+          <div>
+            <p className={styles.location}>
+              <PixelIcon name="pin" size={16} />
+              India <span>·</span> 21 <span>·</span> M <span>·</span> Tired
+            </p>
+            <h1>
+              Vinayak
+              <br />
+              Maheshwari<span>.</span>
+            </h1>
+            <p className={styles.bio}>
+              I build things and take them apart to see how they work — storage engines, self-hosted
+              platforms, developer tools. Comfortable at the systems layer, curious everywhere else.
+            </p>
+            <p className={`voice-display italic ${styles.quote}`}>
+              Who am I without my silliness? A CalC.
+            </p>
+          </div>
+          <div className={styles.desk}>
+            <Image
+              src="/desk.png"
+              alt="A ginger cat asleep on a vintage computer beside a coffee mug, books and a plant"
+              width={194}
+              height={150}
+              unoptimized
+              preload
+            />
+          </div>
+          <Contacts />
+        </section>
 
-      <Snapshot />
-      <Suspense fallback={<HeatmapSkeleton className="mb-12" />}>
-        <Heatmap className="mb-12" />
-      </Suspense>
-
-      <section className={styles.section} aria-label="Selected work">
-        <SectionHeader
-          icon="folder"
-          title="Selected work"
-          note="things i build and maintain"
-          href="/projects"
-          linkLabel="all projects"
-        />
-        <div className="mt-5 grid gap-x-16 divide-y divide-line md:grid-cols-2 md:[&>*:nth-last-child(2)]:border-0">
-          {featuredProjects()
-            .slice(0, 4)
-            .map((project) => (
-              <ProjectRow key={project.slug} project={project} />
-            ))}
-        </div>
-      </section>
-
-      <section className={styles.section} aria-label="Writing">
-        <SectionHeader
-          icon="pen"
-          title="Writing"
-          note="learnings, logged"
-          href="/writing"
-          linkLabel="all writing"
-        />
-        <div className="mt-9">
-          <RecentWriting limit={3} />
-        </div>
-      </section>
-
-      <section className={styles.section} aria-label="The shelf">
-        <SectionHeader
-          icon="books"
-          title="The shelf"
-          note="what i read, watch & play"
-          href="/shelf"
-          linkLabel="browse the shelf"
-        />
-        <Suspense fallback={<ShelfTeaserSkeleton />}>
-          <ShelfTeaser />
+        <Snapshot />
+        <Suspense fallback={<HeatmapSkeleton className="mb-12" />}>
+          <Heatmap className="mb-12" />
         </Suspense>
-      </section>
-    </main>
+
+        <section className={styles.section} aria-label="Selected work">
+          <SectionHeader
+            icon="folder"
+            title="Selected work"
+            note="things i build and maintain"
+            href="/projects"
+            linkLabel="all projects"
+          />
+          <div className="mt-5 grid gap-x-16 divide-y divide-line md:grid-cols-2 md:[&>*:nth-last-child(2)]:border-0">
+            {featuredProjects()
+              .slice(0, 4)
+              .map((project) => (
+                <ProjectRow key={project.slug} project={project} />
+              ))}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-label="Writing">
+          <SectionHeader
+            icon="pen"
+            title="Writing"
+            note="learnings, logged"
+            href="/writing"
+            linkLabel="all writing"
+          />
+          <div className="mt-9">
+            <RecentWriting limit={3} />
+          </div>
+        </section>
+
+        <section className={styles.section} aria-label="The shelf">
+          <SectionHeader
+            icon="books"
+            title="The shelf"
+            note="what i read, watch & play"
+            href="/shelf"
+            linkLabel="browse the shelf"
+          />
+          <Suspense fallback={<ShelfTeaserSkeleton />}>
+            <ShelfTeaser />
+          </Suspense>
+        </section>
+      </main>
+    </>
   );
 }

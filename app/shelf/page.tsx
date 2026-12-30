@@ -1,14 +1,32 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import JsonLd from "@/components/JsonLd";
 import ShelfCollections from "@/components/ShelfCollections";
 import IndexHeader from "@/components/IndexHeader";
-import { listPublishedShelfItemsByActivity } from "@/lib/shelf";
+import {
+  CATEGORY_LABELS,
+  SHELF_CATEGORIES,
+  listPublishedShelfItemsByActivity,
+} from "@/lib/shelf";
+import { absoluteUrl, pageMetadata, websiteId } from "@/lib/seo";
 
-export const metadata: Metadata = {
+const shelfDescription =
+  "What I read, watch, play, and skim — books, anime, movies, research papers, games. Rated honestly, with notes when something moved me.";
+
+export const metadata: Metadata = pageMetadata({
   title: "The Shelf",
-  description:
-    "What I read, watch, play, and skim — books, anime, movies, research papers, games. Rated honestly, with notes when something moved me.",
-};
+  description: shelfDescription,
+  path: "/shelf",
+  keywords: [
+    "shelf",
+    "books",
+    "anime",
+    "movies",
+    "research papers",
+    "games",
+    "Vinayak Maheshwari",
+  ],
+});
 
 export const dynamic = "force-dynamic";
 
@@ -51,19 +69,44 @@ async function ShelfWall() {
 }
 
 export default function ShelfPage() {
-  return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <IndexHeader section="shelf" title="The Shelf">
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-          Everything I read, watch, play, and skim — kept like a real
-          bookshelf: stacked, occasionally reorganized, rated honestly. Notes
-          only when something actually earned them.
-        </p>
-      </IndexHeader>
+  const shelfUrl = absoluteUrl("/shelf");
 
-      <Suspense fallback={<ShelfSkeleton />}>
-        <ShelfWall />
-      </Suspense>
-    </main>
+  return (
+    <>
+      <JsonLd
+        data={{
+          "@type": "CollectionPage",
+          "@id": `${shelfUrl}#collection`,
+          url: shelfUrl,
+          name: "The Shelf — Vinayak Maheshwari",
+          description: shelfDescription,
+          inLanguage: "en",
+          isPartOf: { "@id": websiteId },
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: SHELF_CATEGORIES.length,
+            itemListElement: SHELF_CATEGORIES.map((category, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: CATEGORY_LABELS[category] ?? category,
+              url: absoluteUrl(`/shelf/${category}`),
+            })),
+          },
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <IndexHeader section="shelf" title="The Shelf">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+            Everything I read, watch, play, and skim — kept like a real
+            bookshelf: stacked, occasionally reorganized, rated honestly. Notes
+            only when something actually earned them.
+          </p>
+        </IndexHeader>
+
+        <Suspense fallback={<ShelfSkeleton />}>
+          <ShelfWall />
+        </Suspense>
+      </main>
+    </>
   );
 }

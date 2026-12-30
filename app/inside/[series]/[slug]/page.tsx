@@ -7,6 +7,7 @@ import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { MDXComponents } from "@/components/MDXComponents";
 import { getInsideSeries, insideSeries } from "@/lib/inside";
+import { websiteId } from "@/lib/seo";
 import { insideAuthor, InsideBreadcrumbs, InsideJsonLd, insideMetadata, insideUrl } from "../../_seo";
 
 export const dynamicParams = false;
@@ -59,14 +60,26 @@ export default async function InsideArticlePage({ params }: Props) {
         <InsideJsonLd
           data={{
             "@type": "BlogPosting",
+            "@id": `${insideUrl(entry.href)}#article`,
+            url: insideUrl(entry.href),
             mainEntityOfPage: insideUrl(entry.href),
             headline: entry.title,
+            name: entry.seoTitle ?? entry.title,
             description: entry.description,
             image: insideUrl(`${entry.href}/opengraph-image`),
             datePublished: entry.date,
+            dateModified: entry.date,
             author: { "@type": "Person", name: insideAuthor, url: insideUrl("/") },
+            publisher: { "@type": "Person", name: insideAuthor, url: insideUrl("/") },
             articleSection: series.title,
-            isPartOf: { "@type": "WebPage", name: `Inside ${series.title}`, url: insideUrl(series.href) },
+            keywords: entry.tags.join(", "),
+            wordCount: entry.words,
+            timeRequired: `PT${entry.readingTime}M`,
+            inLanguage: "en",
+            isPartOf: [
+              { "@id": websiteId },
+              { "@type": "WebPage", name: `Inside ${series.title}`, url: insideUrl(series.href) },
+            ],
           }}
         />
         <header className="border-t border-line pt-8">

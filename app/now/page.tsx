@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
+import JsonLd from "@/components/JsonLd";
 import SectionHeader from "@/components/SectionHeader";
 import IndexHeader from "@/components/IndexHeader";
 import NowItemText from "@/components/NowItemText";
@@ -7,19 +7,48 @@ import Listening, { ListeningSkeleton } from "@/components/Listening";
 import Monkeytype from "@/components/Monkeytype";
 import Heatmap, { HeatmapSkeleton } from "@/components/Heatmap";
 import { nowData } from "@/lib/now";
+import { absoluteUrl, pageMetadata, personId, websiteId } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+const nowDescription =
+  "Building Fiber, a WebAssembly workflow engine in Rust, learning model inference, and digging into database internals.";
+
+export const metadata = pageMetadata({
   title: "Now",
-  description:
-    "Building Fiber, a WebAssembly workflow engine in Rust, learning model inference, and digging into database internals.",
-};
+  description: nowDescription,
+  path: "/now",
+  keywords: [
+    "now",
+    "Vinayak Maheshwari",
+    "Fiber",
+    "WebAssembly",
+    "model inference",
+    "database internals",
+  ],
+});
 
 export default function NowPage() {
+  const nowUrl = absoluteUrl("/now");
+
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
-      <IndexHeader section="now" title="What has my attention">
+    <>
+      <JsonLd
+        data={{
+          "@type": "WebPage",
+          "@id": `${nowUrl}#webpage`,
+          url: nowUrl,
+          name: "Now — Vinayak Maheshwari",
+          description: nowDescription,
+          dateModified: new Date(nowData.updatedAt).toISOString(),
+          inLanguage: "en",
+          isPartOf: { "@id": websiteId },
+          about: { "@id": personId },
+          author: { "@id": personId },
+        }}
+      />
+      <main className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <IndexHeader section="now" title="What has my attention">
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
           {nowData.intro}
         </p>
@@ -97,7 +126,8 @@ export default function NowPage() {
           </a>
           . If something here is stale, that&apos;s honest too.
         </p>
-      </footer>
-    </main>
+        </footer>
+      </main>
+    </>
   );
 }

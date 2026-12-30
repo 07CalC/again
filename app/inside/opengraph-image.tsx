@@ -1,9 +1,17 @@
-import { insideCardSize, insideShareCard } from "./_share-card";
+import { insideSeries } from "@/lib/inside";
+import { ogContentType, ogSize, renderShareCard } from "@/lib/og";
 
-export const size = insideCardSize;
-export const contentType = "image/png";
-export const alt = "Inside: How technologies and companies work";
+export const size = ogSize;
+export const contentType = ogContentType;
+export const alt = "Inside — How technologies and companies work";
 
 export default function Image() {
-  return insideShareCard("How technologies and companies work", "vinm.me / inside");
+  return renderShareCard({
+    title: "Inside",
+    description:
+      "How technologies and companies work — deep dives into the protocols, systems, and decisions underneath.",
+    label: "vinm.me / inside",
+    meta: `${insideSeries.length} series · how things work`,
+    artwork: "inside",
+  });
 }

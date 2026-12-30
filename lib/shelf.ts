@@ -32,6 +32,23 @@ export const CATEGORY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+export function shelfItemSchemaType(category: string): string {
+  switch (category) {
+    case "books":
+      return "Book";
+    case "movies":
+      return "Movie";
+    case "anime":
+      return "TVSeries";
+    case "papers":
+      return "ScholarlyArticle";
+    case "games":
+      return "VideoGame";
+    default:
+      return "CreativeWork";
+  }
+}
+
 export const SHELF_STATUSES = ["want", "current", "done", "dropped"] as const;
 
 export type ShelfStatus = (typeof SHELF_STATUSES)[number];
