@@ -1,6 +1,7 @@
 import type { MDXComponents as MDXComponentType } from "mdx/types";
 import CopyButton from "@/components/CopyButton";
 import BlogFooter from "@/content/BlogFooter";
+import DigitGrid from "@/components/DigitGrid";
 
 /** Pull the language tag (e.g. "rust") out of a hljs className. */
 function langOf(children: unknown): string | null {
@@ -37,6 +38,7 @@ export const MDXComponents: MDXComponentType = {
     </span>
   ),
   BlogFooter,
+  DigitGrid,
   // The author's inline emphasis tag used across posts.
   H: (props) => <strong className="font-medium">{props.children}</strong>,
 };
